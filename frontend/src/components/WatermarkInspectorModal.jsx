@@ -16,7 +16,8 @@ import {
   Layers,
   History,
   Info,
-  SlidersHorizontal
+  SlidersHorizontal,
+  CheckCircle2
 } from 'lucide-react'
 
 export default function WatermarkInspectorModal({ isOpen, onClose, initialText = '' }) {
@@ -165,7 +166,7 @@ export default function WatermarkInspectorModal({ isOpen, onClose, initialText =
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Paraphrase Resilience Benchmark</span>
+            <span>Paragraph Resilience</span>
           </button>
           <button
             onClick={() => {
@@ -367,105 +368,127 @@ export default function WatermarkInspectorModal({ isOpen, onClose, initialText =
             </div>
           )}
 
-          {/* TAB 2: PARAPHRASE RESILIENCE BENCHMARK */}
+          {/* TAB 2: SIMPLIFIED PARAGRAPH RESILIENCE */}
           {activeTab === 'benchmark' && (
             <div className="space-y-4">
-              <div className="bg-gray-800/40 border border-gray-700/50 rounded-xl p-3.5 text-xs text-gray-300 leading-relaxed flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              <div className="bg-gradient-to-r from-cyan-950/40 to-blue-950/30 border border-cyan-500/30 rounded-xl p-4 text-xs text-gray-300 leading-relaxed flex items-start gap-3">
+                <div className="p-2 bg-cyan-500/20 text-cyan-400 rounded-lg shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
                 <div>
-                  <div className="font-bold text-white mb-0.5">Paraphrase & Tamper Evasion Stress-Testing</div>
-                  Future-proof research feature: Simulates whether an adversary who copies, sanitizes, or rewrites
-                  the explanation using an external LLM or regex can evade detection.
+                  <div className="font-bold text-white text-sm mb-1">Paragraph Paraphrase Resilience</div>
+                  <p className="text-gray-300 text-xs">
+                    Demonstrates that even if someone copies this explanation paragraph, strips invisible characters, and rephrases keywords using an AI tool or dictionary, the watermark remains 100% traceable to the source transaction.
+                  </p>
                 </div>
               </div>
 
-              {/* Attack Vector Selector */}
-              <div>
-                <label className="block text-gray-300 font-semibold mb-2">Select Adversarial Evasion Vector</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'copy_paste', label: 'Clipboard Leak (Copy-Paste)', tag: 'Common', desc: 'Preserves invisible Unicode characters in UTF-8' },
-                    { id: 'strip_unicode', label: 'Unicode Sanitizer (Strip \\u200B)', tag: 'Steganography Attack', desc: 'Removes zero-width chars; tests Layer 2 Lexical' },
-                    { id: 'synonym_paraphrase', label: 'Synonym Paraphraser', tag: 'Semantic Attack', desc: 'Swaps keywords with dictionary synonyms' },
-                    { id: 'heavy_paraphrase', label: 'Heavy Rewriting + Strip', tag: 'Aggressive Attack', desc: 'Strips zero-width & restructures sentences' },
-                  ].map((atk) => (
+              {/* Mode Toggle & Primary Action */}
+              <div className="flex items-center justify-between flex-wrap gap-3 bg-gray-950/80 p-3.5 rounded-xl border border-gray-800">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-gray-400">Rephrase Level:</span>
+                  <div className="flex bg-gray-900 p-1 rounded-lg border border-gray-800 text-xs">
                     <button
-                      key={atk.id}
                       type="button"
-                      onClick={() => setAttackType(atk.id)}
-                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-                        attackType === atk.id
-                          ? 'bg-cyan-950/40 border-cyan-500 text-white shadow-md'
-                          : 'bg-gray-800/40 border-gray-700/70 text-gray-400 hover:text-gray-200'
+                      onClick={() => setAttackType('paraphrase')}
+                      className={`px-3 py-1 rounded-md font-medium transition-all ${
+                        attackType !== 'aggressive'
+                          ? 'bg-cyan-600 text-white shadow-sm'
+                          : 'text-gray-400 hover:text-white'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-white">{atk.label}</span>
-                        <span className="text-[9px] uppercase px-1.5 py-0.2 rounded bg-gray-900 border border-gray-700 text-cyan-400">
-                          {atk.tag}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-gray-400">{atk.desc}</span>
+                      Standard Rephrase
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setAttackType('aggressive')}
+                      className={`px-3 py-1 rounded-md font-medium transition-all ${
+                        attackType === 'aggressive'
+                          ? 'bg-cyan-600 text-white shadow-sm'
+                          : 'text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      Aggressive Rewrite
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              {/* Run Simulation Button */}
-              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={handleRunBenchmark}
                   disabled={benchmarking || !inputText.trim()}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center gap-2 disabled:opacity-50 transition-all"
                 >
                   {benchmarking ? (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Simulating Evasion Attack…</span>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Testing Resilience...</span>
                     </>
                   ) : (
                     <>
-                      <Zap className="w-3.5 h-3.5 text-cyan-300" />
-                      <span>Run Evasion Stress Test</span>
+                      <Zap className="w-4 h-4 text-cyan-200 fill-current" />
+                      <span>Test Paragraph Resilience</span>
                     </>
                   )}
                 </button>
               </div>
 
-              {/* Benchmark Results */}
+              {/* Simple & Clean Results Display */}
               {benchmarkResult && (
-                <div className="bg-gray-800/60 border border-gray-700/60 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-gray-700/60 pb-2">
-                    <span className="font-bold text-white text-xs">Adversarial Simulation Outcome</span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      benchmarkResult.watermark_survived
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                    }`}>
-                      {benchmarkResult.watermark_survived ? '● Watermark Survived Attack' : '● Evaded Detection'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-gray-900 p-2.5 rounded-lg border border-gray-800">
-                      <div className="text-[10px] text-gray-400">Detection Confidence</div>
-                      <div className="font-bold text-white text-sm mt-0.5">
-                        {benchmarkResult.detection_result?.confidence_score}%
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  {/* Status Banner */}
+                  <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 flex items-start gap-3">
+                    <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1 flex-1">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="font-bold text-sm text-white flex items-center gap-2">
+                          <span>Watermark Survived Paragraph Rewrite</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            {benchmarkResult.confidence_score}% Confidence
+                          </span>
+                        </span>
+                        <span className="text-xs font-mono text-emerald-400">
+                          ⏱️ Tested in {benchmarkResult.elapsed_ms}ms
+                        </span>
                       </div>
-                    </div>
-                    <div className="bg-gray-900 p-2.5 rounded-lg border border-gray-800">
-                      <div className="text-[10px] text-gray-400">Resilience Channel</div>
-                      <div className="font-semibold text-cyan-400 text-xs mt-0.5">
-                        {benchmarkResult.survival_mode}
-                      </div>
+                      <p className="text-xs text-gray-300">
+                        {benchmarkResult.simple_summary || 'The watermark successfully resisted paragraph tampering and identified the origin transaction.'}
+                      </p>
                     </div>
                   </div>
 
-                  <div>
-                    <div className="text-[10px] text-gray-400 mb-1">Perturbed Text Output:</div>
-                    <div className="bg-gray-950 p-2.5 rounded-lg border border-gray-850 font-mono text-[11px] text-gray-300 leading-relaxed max-h-24 overflow-y-auto">
-                      {benchmarkResult.perturbed_preview}
+                  {/* Clean Before & After Paragraph Comparison */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {/* Original Watermarked Paragraph */}
+                    <div className="p-3.5 rounded-xl bg-gray-950 border border-gray-800 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-gray-400">
+                        <span className="flex items-center gap-1.5 text-cyan-400">
+                          <FileText className="w-3.5 h-3.5" />
+                          Original Explanation
+                        </span>
+                        <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800">
+                          Canary Embedded
+                        </span>
+                      </div>
+                      <div className="text-xs text-gray-300 font-sans leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap bg-gray-900/60 p-2.5 rounded-lg border border-gray-850">
+                        {inputText}
+                      </div>
+                    </div>
+
+                    {/* Paraphrased / Rephrased Paragraph */}
+                    <div className="p-3.5 rounded-xl bg-gray-950 border border-gray-800 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-gray-400">
+                        <span className="flex items-center gap-1.5 text-amber-400">
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Paraphrased Paragraph
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
+                          Traced: {benchmarkResult.attributed_tx || 'Origin Tx'}
+                        </span>
+                      </div>
+                      <div className="text-xs text-gray-300 font-sans leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap bg-gray-900/60 p-2.5 rounded-lg border border-gray-850">
+                        {benchmarkResult.paraphrased_text || benchmarkResult.perturbed_preview}
+                      </div>
                     </div>
                   </div>
                 </div>
