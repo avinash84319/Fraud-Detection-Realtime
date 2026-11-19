@@ -1,4 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import {
+  Send,
+  Database,
+  Cpu,
+  BrainCircuit,
+  AlertTriangle,
+  ShieldCheck,
+  BarChart3,
+  Layers,
+  Activity,
+  Inbox,
+  Fingerprint
+} from 'lucide-react'
 import PipelineStep from '../components/PipelineStep.jsx'
 import ShapChart from '../components/ShapChart.jsx'
 import LimeChart from '../components/LimeChart.jsx'
@@ -60,6 +73,13 @@ function TxCard({ txState }) {
 
   const [explainTab, setExplainTab] = useState('shap')
 
+  const pipelineSteps = [
+    { label: 'Submitted', idx: 0, icon: <Send className="w-3.5 h-3.5" /> },
+    { label: 'In DB', idx: 1, icon: <Database className="w-3.5 h-3.5" /> },
+    { label: 'Features', idx: 2, icon: <Cpu className="w-3.5 h-3.5" /> },
+    { label: 'Model', idx: 3, icon: <BrainCircuit className="w-3.5 h-3.5" /> },
+  ]
+
   return (
     <div className="bg-gray-800 rounded-xl shadow-lg p-5 border border-gray-700 space-y-4">
       {/* Header */}
@@ -73,35 +93,41 @@ function TxCard({ txState }) {
         </div>
         {done && result && (
           <span
-            className={`px-3 py-1 rounded-full text-sm font-bold ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
               result.is_fraud
-                ? 'bg-red-600 text-white'
-                : 'bg-green-600 text-white'
+                ? 'bg-red-500/20 text-red-400 border border-red-500/30'
+                : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
             }`}
           >
-            {result.is_fraud ? '🚨 FRAUD' : '✅ LEGITIMATE'}
+            {result.is_fraud ? (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>FRAUD</span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>LEGITIMATE</span>
+              </>
+            )}
           </span>
         )}
       </div>
 
       {/* Pipeline steps */}
       <div className="flex items-center gap-1">
-        {[
-          { label: '📥 Submitted', idx: 0 },
-          { label: '🗄️ In DB', idx: 1 },
-          { label: '⚙️ Features', idx: 2 },
-          { label: '🤖 Model', idx: 3 },
-        ].map(({ label, idx }, i) => (
+        {pipelineSteps.map(({ label, idx, icon }, i) => (
           <div key={i} className="flex items-center">
             <PipelineStep
               number={idx + 1}
               label={label}
+              icon={icon}
               status={getStepStatus(idx, txState)}
             />
             {i < 3 && (
               <div
                 className={`h-0.5 w-6 mx-1 transition-colors duration-500 ${
-                  getStepStatus(idx, txState) === 'done' ? 'bg-green-500' : 'bg-gray-600'
+                  getStepStatus(idx, txState) === 'done' ? 'bg-emerald-500' : 'bg-gray-700'
                 }`}
               />
             )}
@@ -116,14 +142,14 @@ function TxCard({ txState }) {
             <span className="text-sm text-gray-400">Fraud probability:</span>
             <span
               className={`font-bold text-lg ${
-                result.is_fraud ? 'text-red-400' : 'text-green-400'
+                result.is_fraud ? 'text-red-400' : 'text-emerald-400'
               }`}
             >
               {(result.fraud_probability * 100).toFixed(1)}%
             </span>
           </div>
 
-          <div className="border border-gray-700 rounded-xl p-3 bg-gray-850/60 space-y-3">
+          <div className="border border-gray-700 rounded-xl p-3 bg-gray-900/40 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-300 font-bold uppercase tracking-wide">
                 Model Explainability
@@ -131,19 +157,21 @@ function TxCard({ txState }) {
               <div className="flex gap-1 bg-gray-900 p-0.5 rounded-lg border border-gray-700 text-xs">
                 <button
                   onClick={() => setExplainTab('shap')}
-                  className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-bold text-[11px] transition-colors ${
                     explainTab === 'shap' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🧮 SHAP ({shap.length})
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>SHAP ({shap.length})</span>
                 </button>
                 <button
                   onClick={() => setExplainTab('lime')}
-                  className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-bold text-[11px] transition-colors ${
                     explainTab === 'lime' ? 'bg-amber-600 text-white' : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  🍋 LIME ({limeRules.length})
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>LIME ({limeRules.length})</span>
                 </button>
               </div>
             </div>
@@ -156,8 +184,30 @@ function TxCard({ txState }) {
           </div>
 
           {result.llm_explanation && (
-            <div className="border-l-4 border-blue-500 pl-3 py-2 bg-gray-900/80 rounded-r-xl text-xs text-gray-200 whitespace-pre-wrap leading-relaxed font-sans">
-              {result.llm_explanation}
+            <div className="border border-blue-500/30 rounded-xl p-3 bg-gray-900/80 space-y-2">
+              <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+                <span className="text-[11px] font-bold text-blue-400 flex items-center gap-1.5">
+                  <BrainCircuit className="w-3.5 h-3.5" />
+                  <span>AI Risk Assessment Memo</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: result.llm_explanation } }))}
+                    className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 hover:bg-cyan-900/60 px-2 py-0.5 rounded-full border border-cyan-700/50 flex items-center gap-1 transition-colors"
+                    title="Click to inspect Canary Watermark Forensics"
+                  >
+                    <Fingerprint className="w-3 h-3 text-cyan-400" />
+                    <span>{result.watermark_id || 'Canary Signed'}</span>
+                  </button>
+                  <span className="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full border border-gray-700">
+                    {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI'}
+                  </span>
+                </div>
+              </div>
+              <div className="text-xs text-gray-200 whitespace-pre-wrap leading-relaxed font-sans">
+                {result.llm_explanation}
+              </div>
             </div>
           )}
         </div>
@@ -291,20 +341,27 @@ export default function Admin() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">⚙️ Admin Pipeline Monitor</h1>
-        <p className="text-gray-400 text-sm mt-1">
-          Real-time 4-step fraud detection pipeline · {txList.length} transaction
-          {txList.length !== 1 ? 's' : ''}
-        </p>
+      <div className="mb-6 flex items-center gap-3">
+        <div className="p-2.5 bg-blue-600/20 border border-blue-500/30 rounded-xl">
+          <Activity className="w-6 h-6 text-blue-400" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-white">Admin Pipeline Monitor</h1>
+          <p className="text-gray-400 text-sm mt-0.5">
+            Real-time 4-step fraud detection pipeline · {txList.length} transaction
+            {txList.length !== 1 ? 's' : ''}
+          </p>
+        </div>
       </div>
 
       {txList.length === 0 ? (
-        <div className="text-center py-24 text-gray-400">
-          <div className="text-5xl mb-4">📭</div>
-          <p className="text-lg">No transactions yet.</p>
-          <p className="text-sm mt-2">
-            Go to the <span className="text-blue-400">Transactor</span> page to send one.
+        <div className="text-center py-24 text-gray-400 flex flex-col items-center">
+          <div className="p-4 bg-gray-800/80 rounded-2xl border border-gray-700 mb-4">
+            <Inbox className="w-10 h-10 text-gray-400 stroke-[1.5]" />
+          </div>
+          <p className="text-lg font-medium text-gray-200">No transactions yet.</p>
+          <p className="text-sm mt-1 text-gray-400">
+            Go to the <span className="text-blue-400 font-semibold">Transactor</span> page to send one.
           </p>
         </div>
       ) : (

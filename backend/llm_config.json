@@ -1,0 +1,10 @@
+{
+  "active_provider": "groq",
+  "active_model": "llama-3.3-70b-versatile",
+  "ollama_url": "http://localhost:11434/v1/chat/completions",
+  "api_keys": {
+    "groq": "",
+    "gemini": "",
+    "openai": ""
+  }
+}

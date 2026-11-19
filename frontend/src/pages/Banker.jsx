@@ -1,43 +1,34 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import {
+  ShieldCheck,
+  AlertTriangle,
+  AlertOctagon,
+  Search,
+  Activity,
+  BrainCircuit,
+  BarChart3,
+  Layers,
+  Sliders,
+  Send,
+  Mail,
+  MailCheck,
+  CheckCircle2,
+  MousePointerClick,
+  Inbox,
+  Clock,
+  MapPin,
+  CreditCard,
+  Building,
+  User,
+  Zap,
+  X,
+  Fingerprint
+} from 'lucide-react'
+import CategoryIcon from '../components/CategoryIcon.jsx'
 import ShapChart from '../components/ShapChart.jsx'
 import LimeChart from '../components/LimeChart.jsx'
 
 const WS_URL = window.location.protocol === 'https:' ? `wss://${window.location.host}/ws` : `ws://${window.location.hostname}:8000/ws`
-
-const CATEGORY_ICONS = {
-  grocery: '🛒',
-  online_retail: '📦',
-  retail: '🛍️',
-  hotel: '🏨',
-  travel: '✈️',
-  pharmacy: '💊',
-  food_delivery: '🍔',
-  gas_station: '⛽',
-  electronics: '💻',
-  clothing: '👗',
-  subscription: '🔁',
-  digital_goods: '📱',
-  gambling: '🎰',
-  financial_services: '💰',
-  luxury: '💎',
-  default: '💳',
-}
-
-function getCategoryIcon(cat, merchant = '') {
-  const m = merchant.toLowerCase()
-  if (m.includes('casino') || m.includes('bet')) return '🎰'
-  if (m.includes('crypto') || m.includes('fx') || m.includes('trading')) return '🪙'
-  if (m.includes('amazon')) return '📦'
-  if (m.includes('apple')) return '🍎'
-  if (m.includes('flight') || m.includes('airline') || m.includes('delta')) return '✈️'
-  if (m.includes('hotel') || m.includes('marriott')) return '🏨'
-  if (m.includes('gas') || m.includes('shell')) return '⛽'
-  if (m.includes('uber')) return '🚗'
-  if (m.includes('spotify') || m.includes('netflix')) return '🍿'
-  if (m.includes('zara')) return '👗'
-  if (m.includes('best buy')) return '💻'
-  return CATEGORY_ICONS[cat?.toLowerCase()] || CATEGORY_ICONS.default
-}
 
 function formatINR(amount) {
   if (typeof amount !== 'number') amount = parseFloat(amount) || 0
@@ -98,8 +89,8 @@ function extractResult(item) {
 function NotifyModal({ tx, result, onClose, onAlertDispatched }) {
   const isFraud = Boolean(result?.is_fraud)
   const defaultMsg = isFraud
-    ? `URGENT SECURITY ALERT\n\nDear Customer,\n\nOur real-time fraud prevention systems have flagged an unauthorized charge of ${formatINR(tx.amount)} at ${tx.merchant} on ${formatDateTime(tx.timestamp)}.\n\nCard: ····${tx.card_last4 || '----'}\nRisk Level: HIGH (${((result?.fraud_probability || 1) * 100).toFixed(0)}% confidence score)\nReason: Suspicious nocturnal / high-velocity cross-border terminal.\n\nIf you DID NOT authorize this payment, please reply immediately or contact our 24/7 Fraud Desk at 1800-425-0199 to freeze your card.\n\nSecurity Operations Team\nFraudGuard Bank India`
-    : `TRANSACTION CONFIRMATION\n\nDear Customer,\n\nYour transaction of ${formatINR(tx.amount)} at ${tx.merchant} on ${formatDateTime(tx.timestamp)} was verified and cleared.\n\nCard: ····${tx.card_last4 || '----'}\nStatus: Cleared Legitimate (Risk: Safe)\n\nThank you for banking with us.\n\nCustomer Support Team\nFraudGuard Bank India`
+    ? `URGENT SECURITY ALERT\n\nDear Customer,\n\nOur real-time fraud prevention systems have flagged an unauthorized charge of ${formatINR(tx.amount)} at ${tx.merchant} on ${formatDateTime(tx.timestamp)}.\n\nCard: ····${tx.card_last4 || '----'}\nRisk Level: HIGH (${((result?.fraud_probability || 1) * 100).toFixed(0)}% confidence score)\nReason: Suspicious nocturnal / high-velocity cross-border terminal.\n\nIf you DID NOT authorize this payment, please reply immediately or contact our 24/7 Fraud Desk at 1800-425-0199 to freeze your card.\n\nFraudLens Risk Intelligence Team\nFraudLens Security Operations`
+    : `TRANSACTION CONFIRMATION\n\nDear Customer,\n\nYour transaction of ${formatINR(tx.amount)} at ${tx.merchant} on ${formatDateTime(tx.timestamp)} was verified and cleared.\n\nCard: ····${tx.card_last4 || '----'}\nStatus: Cleared Legitimate (Risk: Safe)\n\nThank you for banking with us.\n\nFraudLens Risk Operations\nFraudLens Security Operations`
 
   const [message, setMessage] = useState(defaultMsg)
   const [sending, setSending] = useState(false)
@@ -132,17 +123,20 @@ function NotifyModal({ tx, result, onClose, onAlertDispatched }) {
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-gray-800 rounded-2xl shadow-2xl border border-gray-700 w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between border-b border-gray-700 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">📧</span>
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-blue-600/20 border border-blue-500/30">
+              <Mail className="w-5 h-5 text-blue-400" />
+            </div>
             <h3 className="text-lg font-bold text-white">Direct Cardholder Dispatch</h3>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-white text-2xl leading-none">
-            &times;
+          <button onClick={onClose} className="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-gray-700 transition-colors">
+            <X className="w-5 h-5" />
           </button>
         </div>
         {sent ? (
-          <div className="text-center py-8 text-green-400 font-semibold text-lg animate-bounce">
-            ✅ Alert saved & dispatched to cardholder device!
+          <div className="text-center py-8 text-emerald-400 font-semibold text-base space-y-2">
+            <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-400 animate-bounce" />
+            <div>Alert saved & dispatched to cardholder device!</div>
           </div>
         ) : (
           <>
@@ -168,7 +162,14 @@ function NotifyModal({ tx, result, onClose, onAlertDispatched }) {
                   isFraud ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'
                 }`}
               >
-                {sending ? 'Sending…' : '📤 Dispatch Alert'}
+                {sending ? (
+                  <span>Sending…</span>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Dispatch Alert</span>
+                  </>
+                )}
               </button>
             </div>
           </>
@@ -185,12 +186,12 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
     return (
       <div className="flex-1 flex items-center justify-center text-gray-500 p-8">
         <div className="text-center max-w-sm space-y-3">
-          <div className="w-16 h-16 rounded-2xl bg-gray-800 border border-gray-700 mx-auto flex items-center justify-center text-3xl shadow-inner">
-            👈
+          <div className="w-16 h-16 rounded-2xl bg-gray-800 border border-gray-700 mx-auto flex items-center justify-center text-gray-400 shadow-inner">
+            <MousePointerClick className="w-8 h-8 text-blue-400 stroke-[1.5]" />
           </div>
           <h3 className="text-lg font-bold text-gray-200">Select a Transaction</h3>
           <p className="text-xs text-gray-400 leading-relaxed">
-            Choose any transaction from the live monitor on the left to review its AI fraud decision, SHAP & LIME explainability, and contextual behavioral analysis.
+            Choose any transaction from the live monitor on the left to review its fraud decision, SHAP & LIME explainability, and contextual behavioral analysis.
           </p>
         </div>
       </div>
@@ -227,20 +228,23 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {dispatchedAlert && (
         <div className="bg-gradient-to-r from-blue-950 via-indigo-950 to-gray-900 border border-blue-500/70 rounded-2xl p-4 shadow-xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/30 border border-blue-400 flex items-center justify-center text-xl shrink-0">
-              📨
+            <div className="w-10 h-10 rounded-xl bg-blue-600/30 border border-blue-400 flex items-center justify-center text-blue-300 shrink-0">
+              <MailCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="text-xs font-bold text-white flex items-center gap-2">
                 <span>Alert Dispatched to Cardholder</span>
-                <span className="text-[10px] bg-blue-600 text-white px-2 py-0.2 rounded-full font-mono uppercase">Saved in Log</span>
+                <span className="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-mono uppercase">Saved in Log</span>
               </div>
               <div className="text-[11px] text-blue-300 mt-0.5">
                 Sent on {formatDateTime(dispatchedAlert.dispatchedAt)} · Direct customer notification logged
               </div>
             </div>
           </div>
-          <span className="text-xs font-bold text-blue-300">✓ Delivered</span>
+          <span className="text-xs font-bold text-blue-300 flex items-center gap-1">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            Delivered
+          </span>
         </div>
       )}
 
@@ -255,11 +259,11 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
         >
           <div className="flex items-center gap-4">
             <div
-              className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shadow-lg border ${
+              className={`w-16 h-16 rounded-2xl flex items-center justify-center text-2xl shadow-lg border ${
                 isFraud ? 'bg-red-600 text-white border-red-400' : 'bg-emerald-600 text-white border-emerald-400'
               }`}
             >
-              {isFraud ? '🚨' : '🛡️'}
+              {isFraud ? <AlertOctagon className="w-8 h-8 text-white" /> : <ShieldCheck className="w-8 h-8 text-white" />}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -304,8 +308,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
         </div>
       ) : (
         <div className="bg-gray-800 rounded-2xl p-6 border border-gray-700 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-900/40 border border-blue-500 flex items-center justify-center text-2xl animate-spin">
-            ⚙️
+          <div className="w-12 h-12 rounded-xl bg-blue-900/40 border border-blue-500 flex items-center justify-center text-blue-400">
+            <Activity className="w-6 h-6 animate-spin" />
           </div>
           <div>
             <h3 className="text-base font-bold text-white">Pipeline Executing</h3>
@@ -319,8 +323,10 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {/* 2. Transaction Profile Details */}
       <div className="bg-gray-800/90 rounded-2xl p-5 border border-gray-700/80 shadow-lg space-y-3">
         <div className="flex items-center justify-between border-b border-gray-700/80 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">{getCategoryIcon(tx.category, tx.merchant)}</span>
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-gray-900 border border-gray-700 text-blue-400">
+              <CategoryIcon category={tx.category} merchant={tx.merchant} className="w-5 h-5" />
+            </div>
             <h2 className="text-sm font-bold text-white">Transaction Profile</h2>
           </div>
           <span className="text-xs font-mono text-gray-400">{tx.id}</span>
@@ -361,16 +367,29 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {isDone && result?.llm_explanation && (
         <div className="bg-gray-800/90 rounded-2xl p-5 border border-gray-700/80 shadow-lg space-y-3">
           <div className="flex items-center justify-between border-b border-gray-700/80 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🤖</span>
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/30">
+                <BrainCircuit className="w-5 h-5 text-indigo-400" />
+              </div>
               <div>
                 <h2 className="text-sm font-bold text-white">Contextual Risk & Behavioral Analysis</h2>
                 <p className="text-[11px] text-gray-400">Ground-truth domain reasoning covering merchant reputation, temporal windows, and location corridors</p>
               </div>
             </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-900/40 text-blue-300 border border-blue-700/50">
-              Domain-Aware AI
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: result.llm_explanation } }))}
+                className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-300 border border-cyan-500/40 flex items-center gap-1.5 transition-colors"
+                title="Inspect Cryptographic Canary Watermark & Provenance"
+              >
+                <Fingerprint className="w-3.5 h-3.5 text-cyan-400" />
+                <span>{result.watermark_id || 'Canary Signed'}</span>
+              </button>
+              <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 text-indigo-300 border border-indigo-500/40">
+                {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI Engine'}
+              </span>
+            </div>
           </div>
 
           <div className="bg-gray-900/80 rounded-xl p-4 border border-gray-700/80 text-xs text-gray-200 leading-relaxed font-sans whitespace-pre-wrap">
@@ -385,7 +404,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
           <div className="flex items-center justify-between border-b border-gray-700/80 pb-3 flex-wrap gap-2">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>🔬</span> Model Explainability Hub
+                <BarChart3 className="w-4 h-4 text-blue-400" />
+                <span>Model Explainability Hub</span>
               </h2>
               <p className="text-[11px] text-gray-400">Compare global feature attribution (SHAP) against local surrogate decision boundaries (LIME)</p>
             </div>
@@ -400,7 +420,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <span>🧮 SHAP Values</span>
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>SHAP Values</span>
                 <span className="text-[10px] bg-black/30 px-1.5 py-0.5 rounded-full">{shapList.length}</span>
               </button>
               <button
@@ -411,7 +432,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <span>🍋 LIME Rules</span>
+                <Layers className="w-3.5 h-3.5" />
+                <span>LIME Rules</span>
                 <span className="text-[10px] bg-black/30 px-1.5 py-0.5 rounded-full">{limeList.length}</span>
               </button>
             </div>
@@ -439,7 +461,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {tx.feature_json && (
         <div className="bg-gray-800/80 rounded-2xl p-5 border border-gray-700/80">
           <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-            <span>⚙️</span> Raw Engineered Model Vector
+            <Sliders className="w-4 h-4 text-gray-400" />
+            <span>Raw Engineered Model Vector</span>
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
             {Object.entries(tx.feature_json).map(([k, v]) => (
@@ -464,7 +487,7 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
               : 'bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white shadow-blue-950/50'
           }`}
         >
-          <span>📧</span>
+          <Send className="w-4 h-4" />
           <span>{isFraud ? 'Send Urgent Fraud Alert to Cardholder' : 'Send Transaction Confirmation to Cardholder'}</span>
         </button>
       )}
@@ -498,6 +521,26 @@ export default function Banker() {
       localStorage.setItem('fraudguard_banker_alerts', JSON.stringify(sentAlerts))
     } catch {}
   }, [sentAlerts])
+
+  // Fetch persisted alerts from backend
+  useEffect(() => {
+    fetch('/api/customer-alerts')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setSentAlerts((prev) => {
+            const map = new Map()
+            for (const a of data) map.set(a.tx?.id || a.tx_id, a)
+            for (const a of prev) {
+              const k = a.tx?.id || a.tx_id
+              if (!map.has(k)) map.set(k, a)
+            }
+            return Array.from(map.values())
+          })
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const handleAlertDispatched = useCallback((alertItem) => {
     setSentAlerts((prev) => [alertItem, ...prev.filter((a) => a.tx.id !== alertItem.tx.id)])
@@ -593,6 +636,8 @@ export default function Banker() {
               doneEvents: [...new Set([...prev.doneEvents, 'inference_done'])],
               lastEvent: 'inference_done',
             }))
+          } else if (event === 'customer_alert_sent' && data) {
+            handleAlertDispatched(data)
           }
         } catch (err) {
           console.error('WebSocket parse error:', err)
@@ -660,7 +705,7 @@ export default function Banker() {
   return (
     <div className="flex h-[calc(100vh-57px)] overflow-hidden bg-gray-900">
       {/* ============================================================== */}
-      {/* Modern Redesigned Left Sidebar */}
+      {/* Left Sidebar */}
       {/* ============================================================== */}
       <div className="w-96 lg:w-[410px] shrink-0 bg-gray-950 border-r border-gray-800 flex flex-col overflow-hidden shadow-2xl">
         {/* Top Header & Navigation Switcher */}
@@ -675,25 +720,27 @@ export default function Banker() {
             <div className="flex items-center bg-gray-900 p-1 rounded-xl border border-gray-800 text-xs">
               <button
                 onClick={() => setSidebarTab('feed')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
                   sidebarTab === 'feed'
                     ? 'bg-blue-600 text-white shadow'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <span>⚡ Feed</span>
-                <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full">{counts.total}</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>Feed</span>
+                <span className="text-[10px] bg-black/40 px-1.5 py-0.5 rounded-full font-mono">{counts.total}</span>
               </button>
               <button
                 onClick={() => setSidebarTab('alerts')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
                   sidebarTab === 'alerts'
                     ? 'bg-indigo-600 text-white shadow'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <span>📨 Alerts</span>
-                <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full font-black">{sentAlerts.length}</span>
+                <MailCheck className="w-3.5 h-3.5" />
+                <span>Alerts</span>
+                <span className="text-[10px] bg-black/40 px-1.5 py-0.5 rounded-full font-mono font-bold">{sentAlerts.length}</span>
               </button>
             </div>
           </div>
@@ -711,7 +758,7 @@ export default function Banker() {
                   }`}
                 >
                   <span>All</span>
-                  <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full">{counts.total}</span>
+                  <span className="text-[10px] bg-black/40 px-1.5 py-0.5 rounded-full font-mono">{counts.total}</span>
                 </button>
                 <button
                   onClick={() => setFilterMode('fraud')}
@@ -721,8 +768,9 @@ export default function Banker() {
                       : 'text-red-400 hover:text-red-300 hover:bg-red-950/30'
                   }`}
                 >
-                  <span>🚨 Fraud</span>
-                  <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full font-black">{counts.fraud}</span>
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Fraud</span>
+                  <span className="text-[10px] bg-black/40 px-1.5 py-0.5 rounded-full font-mono font-black">{counts.fraud}</span>
                 </button>
                 <button
                   onClick={() => setFilterMode('safe')}
@@ -732,14 +780,15 @@ export default function Banker() {
                       : 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30'
                   }`}
                 >
-                  <span>✅ Safe</span>
-                  <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full font-black">{counts.safe}</span>
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Safe</span>
+                  <span className="text-[10px] bg-black/40 px-1.5 py-0.5 rounded-full font-mono font-black">{counts.safe}</span>
                 </button>
               </div>
 
               {/* Search Box */}
               <div className="relative">
-                <span className="absolute left-3 top-2.5 text-gray-500 text-xs">🔍</span>
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-gray-400" />
                 <input
                   type="text"
                   placeholder="Filter by merchant, card (4521), amount…"
@@ -750,9 +799,9 @@ export default function Banker() {
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-2 text-gray-400 hover:text-white text-xs"
+                    className="absolute right-2.5 top-2 text-gray-400 hover:text-white"
                   >
-                    ✕
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -776,10 +825,10 @@ export default function Banker() {
         <div className="flex-1 overflow-y-auto divide-y divide-gray-850 p-2 space-y-1.5">
           {sidebarTab === 'feed' ? (
             filteredOrder.length === 0 ? (
-              <div className="p-8 text-center text-gray-500 text-xs space-y-2">
-                <div className="text-3xl">📭</div>
+              <div className="p-8 text-center text-gray-500 text-xs space-y-2 flex flex-col items-center">
+                <Inbox className="w-8 h-8 text-gray-500 stroke-[1.5]" />
                 <p className="font-semibold text-gray-400">No transactions match filter</p>
-                <p className="text-[11px] text-gray-600">Try adjusting your search query or switching filters.</p>
+                <p className="text-[11px] text-gray-500">Try adjusting your search query or switching filters.</p>
               </div>
             ) : (
               filteredOrder.map((id) => {
@@ -787,7 +836,6 @@ export default function Banker() {
                 if (!state) return null
                 const { tx, result } = state
                 const isSelected = id === selectedId
-                const icon = getCategoryIcon(tx.category, tx.merchant)
                 const isFraud = result?.is_fraud
                 const alertLogged = sentAlerts.some((a) => a.tx.id === id)
 
@@ -803,15 +851,15 @@ export default function Banker() {
                         : 'bg-gray-900/50 hover:bg-gray-900 border-gray-850 hover:border-gray-750'
                     }`}
                   >
-                    {/* Category / Merchant Avatar */}
+                    {/* Category Avatar */}
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border ${
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
                         isFraud
                           ? 'bg-red-900/40 border-red-700/60 text-red-200'
-                          : 'bg-gray-800 border-gray-700 text-gray-200'
+                          : 'bg-gray-800 border-gray-700 text-gray-300'
                       }`}
                     >
-                      {icon}
+                      <CategoryIcon category={tx.category} merchant={tx.merchant} className="w-5 h-5" />
                     </div>
 
                     {/* Body */}
@@ -831,12 +879,14 @@ export default function Banker() {
                         {result ? (
                           isFraud ? (
                             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-600 text-white flex items-center gap-1 shadow-sm">
-                              <span>🚨 FRAUD</span>
+                              <AlertTriangle className="w-3 h-3" />
+                              <span>FRAUD</span>
                               <span className="text-red-200 font-normal">({Math.round((result.fraud_probability ?? 1) * 100)}%)</span>
                             </span>
                           ) : (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-700 text-white flex items-center gap-1 shadow-sm">
-                              <span>✅ SAFE</span>
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>SAFE</span>
                               <span className="text-emerald-200 font-normal">({Math.round((1 - (result.fraud_probability ?? 0)) * 100)}%)</span>
                             </span>
                           )
@@ -847,8 +897,9 @@ export default function Banker() {
                         )}
 
                         {alertLogged && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-900/80 text-blue-200 border border-blue-600">
-                            📨 Alerted
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-900/80 text-blue-200 border border-blue-600 flex items-center gap-1">
+                            <MailCheck className="w-2.5 h-2.5 text-blue-300" />
+                            <span>Alerted</span>
                           </span>
                         )}
 
@@ -864,10 +915,10 @@ export default function Banker() {
           ) : (
             /* Sent Alerts Sub-View */
             sentAlerts.length === 0 ? (
-              <div className="p-8 text-center text-gray-500 text-xs space-y-2">
-                <div className="text-3xl">📨</div>
+              <div className="p-8 text-center text-gray-500 text-xs space-y-2 flex flex-col items-center">
+                <Mail className="w-8 h-8 text-gray-500 stroke-[1.5]" />
                 <p className="font-semibold text-gray-400">No customer alerts dispatched yet</p>
-                <p className="text-[11px] text-gray-600">Click "Notify Customer" on any transaction to send and save an alert.</p>
+                <p className="text-[11px] text-gray-500">Click "Notify Customer" on any transaction to send and save an alert.</p>
               </div>
             ) : (
               sentAlerts.map((alert, idx) => {
@@ -897,7 +948,7 @@ export default function Banker() {
                   >
                     <div className="flex items-center justify-between gap-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-base">{getCategoryIcon(tx.category, tx.merchant)}</span>
+                        <CategoryIcon category={tx.category} merchant={tx.merchant} className="w-4 h-4 text-gray-400" />
                         <span className="font-bold text-white text-xs truncate">{tx.merchant}</span>
                       </div>
                       <span className="text-amber-300 font-black text-xs">{formatINR(tx.amount)}</span>
@@ -908,10 +959,20 @@ export default function Banker() {
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] pt-1">
-                      <span className={`font-bold px-2 py-0.5 rounded-full ${
+                      <span className={`font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
                         isFraud ? 'bg-red-900 text-red-200' : 'bg-emerald-900 text-emerald-200'
                       }`}>
-                        {isFraud ? '🚨 Fraud Incident Alert' : '✅ Clearance Notice'}
+                        {isFraud ? (
+                          <>
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>Fraud Incident Alert</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Clearance Notice</span>
+                          </>
+                        )}
                       </span>
                       <span className="text-gray-500">{formatRelativeTime(dispatchedAt)}</span>
                     </div>

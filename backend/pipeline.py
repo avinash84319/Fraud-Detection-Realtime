@@ -6,7 +6,7 @@ import json
 import logging
 import math
 import os
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 import httpx
 import joblib
@@ -15,6 +15,8 @@ import lime
 import lime.lime_tabular
 
 import database
+from llm_engine import llm_engine
+from watermark import watermark_engine
 from model.train import generate_synthetic_data
 
 logger = logging.getLogger(__name__)
@@ -313,57 +315,11 @@ class FraudPipeline:
         lime_values: dict,
         is_fraud: bool,
         probability: float,
-    ) -> str:
-        api_key = os.environ.get("GROQ_API_KEY", "")
-        contextual_fallback = self.generate_contextual_explanation(
+    ) -> Tuple[str, str, str]:
+        """Delegate explanation generation to the multi-provider LLM gateway."""
+        return await llm_engine.generate_explanation(
             tx, features, shap_values, lime_values, is_fraud, probability
         )
-
-        if not api_key:
-            return contextual_fallback
-
-        verdict = "flagged as FRAUDULENT" if is_fraud else "cleared as LEGITIMATE"
-        top_shap = ", ".join(f"{k} ({v:+.3f})" for k, v in list(shap_values.items())[:3])
-        top_lime = ", ".join(f"{cond} ({w:+.3f})" for cond, w in list(lime_values.items())[:3])
-
-        prompt = (
-            f"You are a Senior Banking Fraud Analyst. A credit card transaction was {verdict} "
-            f"by an AI model with {probability:.1%} confidence.\n\n"
-            f"Transaction Details:\n"
-            f"- Merchant: {tx.get('merchant', 'unknown')} ({tx.get('category', 'unknown')})\n"
-            f"- Amount: ₹{tx.get('amount', 0):,.2f}\n"
-            f"- Timestamp/Hour: {tx.get('hour_of_day', 12)}:00 ({'Weekend' if features.get('is_weekend') else 'Weekday'})\n"
-            f"- Location: {tx.get('city', tx.get('location', 'US'))}, {tx.get('country', 'US')}\n"
-            f"- Is Foreign: {features.get('is_foreign', 0)}\n\n"
-            f"Model Explainability:\n"
-            f"- Top SHAP features: {top_shap}\n"
-            f"- Top LIME rules: {top_lime}\n\n"
-            "Provide a concise, professional 3-4 sentence explanation for bank officers. "
-            "Explicitly evaluate: 1) Merchant reputation and typical habit (e.g., if Amazon, whether normal daytime purchases are expected), "
-            "2) Time-of-day window (daytime commercial hours vs high-risk late night), 3) Location/country corridor, and 4) Overall risk justification."
-        )
-
-        try:
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.post(
-                    GROQ_API_URL,
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": GROQ_MODEL,
-                        "messages": [{"role": "user", "content": prompt}],
-                        "max_tokens": 300,
-                        "temperature": 0.3,
-                    },
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                return data["choices"][0]["message"]["content"].strip()
-        except Exception as exc:
-            logger.error("LLM call failed: %s", exc)
-            return contextual_fallback
 
     # ------------------------------------------------------------------ #
     # Full pipeline
@@ -388,8 +344,8 @@ class FraudPipeline:
             # 5. Run model + SHAP + LIME (CPU-bound)
             result = await asyncio.to_thread(self.run_inference, features)
 
-            # 6. Contextual / LLM explanation (async I/O)
-            llm_explanation = await self.get_llm_explanation(
+            # 6. Multi-provider Contextual / LLM explanation (async I/O)
+            llm_explanation, llm_provider, llm_model = await self.get_llm_explanation(
                 tx,
                 features,
                 result["shap_values"],
@@ -398,18 +354,32 @@ class FraudPipeline:
                 result["fraud_probability"],
             )
 
-            # 7. Persist result
+            # 7. Embed Cryptographic Canary Watermark
+            wm_res = watermark_engine.embed_watermark(
+                text=llm_explanation,
+                tx_id=tx_id,
+                analyst_id="sec_ops_analyst",
+                provider=llm_provider,
+                model=llm_model,
+            )
+            watermarked_explanation = wm_res["watermarked_text"]
+            watermark_id = wm_res["canary_id"]
+            watermark_meta = wm_res["watermark_meta"]
+
+            # 8. Persist result with Canary Watermark
             await database.save_result(
                 tx_id,
                 result["is_fraud"],
                 result["fraud_probability"],
                 result["shap_values"],
-                llm_explanation,
+                watermarked_explanation,
                 result.get("lime_values", {}),
+                watermark_id=watermark_id,
+                watermark_meta=watermark_meta,
             )
             await database.update_tx_status(tx_id, "inference_done")
 
-            # 8. Broadcast completion with both SHAP and LIME
+            # 9. Broadcast completion with SHAP, LIME, LLM explanation & Canary Watermark
             await broadcast_fn(
                 "inference_done",
                 tx_id,
@@ -418,7 +388,11 @@ class FraudPipeline:
                     "fraud_probability": result["fraud_probability"],
                     "shap_values": result["shap_values"],
                     "lime_values": result.get("lime_values", {}),
-                    "llm_explanation": llm_explanation,
+                    "llm_explanation": watermarked_explanation,
+                    "llm_provider": llm_provider,
+                    "llm_model": llm_model,
+                    "watermark_id": watermark_id,
+                    "watermark_meta": watermark_meta,
                 },
             )
 

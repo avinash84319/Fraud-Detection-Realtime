@@ -7,15 +7,21 @@ import logging
 import os
 import sys
 from contextlib import asynccontextmanager
-from typing import List
+from typing import List, Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from dotenv import load_dotenv
 
 import database
+from llm_engine import llm_engine
+from watermark import watermark_engine
 from pipeline import pipeline
 from sample_transactions import SAMPLE_TRANSACTIONS
+
+# Load environment variables
+load_dotenv()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -128,9 +134,115 @@ class NotifyRequest(BaseModel):
     message: str
 
 
+class LLMConfigRequest(BaseModel):
+    provider: str
+    model: Optional[str] = None
+    api_key: Optional[str] = None
+    ollama_url: Optional[str] = None
+
+
+class LLMTestRequest(BaseModel):
+    provider: str
+    model: Optional[str] = None
+    api_key: Optional[str] = None
+    ollama_url: Optional[str] = None
+
+
+class WatermarkInspectRequest(BaseModel):
+    text: str
+    suspected_cid: Optional[str] = None
+
+
+class WatermarkSimulateRequest(BaseModel):
+    text: str
+    attack_type: Optional[str] = "copy_paste"
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
+@app.post("/api/watermark/inspect")
+async def inspect_watermark(body: WatermarkInspectRequest):
+    """Forensic endpoint to extract, verify, and trace Canary Watermarks in explanations."""
+    try:
+        res = watermark_engine.extract_watermark(
+            text=body.text,
+            suspected_cid=body.suspected_cid,
+        )
+        return res
+    except Exception as exc:
+        logger.error("Watermark forensic extraction error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/watermark/simulate")
+async def simulate_watermark_leak(body: WatermarkSimulateRequest):
+    """Benchmark Canary Watermark resilience against copy-paste, Unicode stripping, and paraphrasing."""
+    try:
+        res = watermark_engine.simulate_leak_paraphrase(
+            text=body.text,
+            attack_type=body.attack_type or "copy_paste",
+        )
+        return res
+    except Exception as exc:
+        logger.error("Watermark leak simulation error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/watermark/recent")
+async def get_recent_watermarks():
+    """Get list of recently generated Canary Watermark audit records."""
+    try:
+        return watermark_engine.get_recent_canaries()
+    except Exception as exc:
+        logger.error("Failed to fetch recent watermarks: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+@app.get("/api/llm/config")
+async def get_llm_config():
+    """Get active LLM provider configuration and available options."""
+    try:
+        return llm_engine.get_public_config()
+    except Exception as exc:
+        logger.error("Failed to fetch LLM config: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/llm/config")
+async def update_llm_config(body: LLMConfigRequest):
+    """Update active LLM provider, model, and/or credentials."""
+    try:
+        updated = llm_engine.update_config(
+            provider=body.provider,
+            model=body.model,
+            api_key=body.api_key,
+            ollama_url=body.ollama_url,
+        )
+        await manager.broadcast({
+            "event": "llm_config_updated",
+            "data": updated,
+        })
+        return updated
+    except Exception as exc:
+        logger.error("Failed to update LLM config: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/llm/test")
+async def test_llm_connection(body: LLMTestRequest):
+    """Test ping connection to specified LLM provider."""
+    try:
+        res = await llm_engine.test_connection(
+            provider=body.provider,
+            api_key=body.api_key,
+            model=body.model,
+            ollama_url=body.ollama_url,
+        )
+        return res
+    except Exception as exc:
+        logger.error("Failed to test LLM connection: %s", exc)
+        return {"success": False, "error": str(exc)}
 
 @app.get("/api/sample-transactions")
 async def get_sample_transactions():
@@ -158,6 +270,17 @@ async def get_transactions():
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@app.delete("/api/transactions")
+async def clear_transactions():
+    try:
+        await database.clear_all_transactions()
+        await manager.broadcast({"event": "transactions_cleared", "data": {}})
+        return {"status": "cleared"}
+    except Exception as exc:
+        logger.error("Failed to clear transactions: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
 @app.get("/api/transaction/{tx_id}")
 async def get_transaction(tx_id: str):
     try:
@@ -172,11 +295,29 @@ async def get_transaction(tx_id: str):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@app.get("/api/customer-alerts")
+async def get_customer_alerts():
+    try:
+        return await database.get_all_customer_alerts()
+    except Exception as exc:
+        logger.error("Failed to fetch customer alerts: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
 @app.post("/api/transaction/{tx_id}/notify-customer")
 async def notify_customer(tx_id: str, body: NotifyRequest):
-    # Mock notification — in production this would call email/SMS service
-    logger.info("Mock notification for tx %s: %s", tx_id, body.message)
-    return {"status": "sent", "message": body.message}
+    try:
+        alert_data = await database.save_customer_alert(tx_id, body.message)
+        logger.info("Saved and broadcasting customer alert for tx %s", tx_id)
+        await manager.broadcast({
+            "event": "customer_alert_sent",
+            "tx_id": tx_id,
+            "data": alert_data
+        })
+        return {"status": "sent", "alert": alert_data}
+    except Exception as exc:
+        logger.error("Failed to process customer alert: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.websocket("/ws")
