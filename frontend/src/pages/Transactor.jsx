@@ -28,7 +28,8 @@ import {
   RefreshCw,
   ArrowUpRight,
   BrainCircuit,
-  Fingerprint
+  Fingerprint,
+  KeyRound
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 
@@ -695,6 +696,17 @@ function ReceiptModal({ tx, onClose }) {
                   <Fingerprint className="w-3 h-3 text-cyan-400" />
                   <span>{res.watermark_id || 'Canary Signed'}</span>
                 </button>
+                {res.zk_proof && (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: res.zk_proof, explanation: res.llm_explanation } }))}
+                    className="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 hover:bg-indigo-900/60 px-2 py-0.5 rounded-full border border-indigo-700/50 flex items-center gap-1 transition-colors"
+                    title="Verify Zero-Knowledge Policy Compliance"
+                  >
+                    <KeyRound className="w-3 h-3 text-indigo-400" />
+                    <span>{res.zk_proof.proof_id || 'ZK Proof'}</span>
+                  </button>
+                )}
                 <span className="text-[10px] font-mono text-gray-400 bg-gray-900 px-2 py-0.5 rounded-full border border-gray-800">
                   FraudLens AI
                 </span>

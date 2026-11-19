@@ -17,6 +17,7 @@ import lime.lime_tabular
 import database
 from llm_engine import llm_engine
 from watermark import watermark_engine
+from zk_engine import zk_engine
 from model.train import generate_synthetic_data
 
 logger = logging.getLogger(__name__)
@@ -354,7 +355,7 @@ class FraudPipeline:
                 result["fraud_probability"],
             )
 
-            # 7. Embed Cryptographic Canary Watermark
+            # 7. Embed Cryptographic Canary Watermark (Objective 1)
             wm_res = watermark_engine.embed_watermark(
                 text=llm_explanation,
                 tx_id=tx_id,
@@ -366,7 +367,18 @@ class FraudPipeline:
             watermark_id = wm_res["canary_id"]
             watermark_meta = wm_res["watermark_meta"]
 
-            # 8. Persist result with Canary Watermark
+            # 8. Generate Zero-Knowledge Compliance Proof (Objective 2)
+            zk_proof = zk_engine.generate_compliance_proof(
+                tx_id=tx_id,
+                fraud_probability=result["fraud_probability"],
+                is_fraud=result["is_fraud"],
+                explanation_text=watermarked_explanation,
+                policy_threshold=0.50,
+                merchant=raw_tx.get("merchant", "Unknown"),
+                user_id=raw_tx.get("user_id", "Unknown"),
+            )
+
+            # 9. Persist result with Canary Watermark & ZK Proof
             await database.save_result(
                 tx_id,
                 result["is_fraud"],
@@ -376,10 +388,11 @@ class FraudPipeline:
                 result.get("lime_values", {}),
                 watermark_id=watermark_id,
                 watermark_meta=watermark_meta,
+                zk_proof=zk_proof,
             )
             await database.update_tx_status(tx_id, "inference_done")
 
-            # 9. Broadcast completion with SHAP, LIME, LLM explanation & Canary Watermark
+            # 10. Broadcast completion with SHAP, LIME, LLM explanation, Canary Watermark & ZK Proof
             await broadcast_fn(
                 "inference_done",
                 tx_id,
@@ -393,6 +406,7 @@ class FraudPipeline:
                     "llm_model": llm_model,
                     "watermark_id": watermark_id,
                     "watermark_meta": watermark_meta,
+                    "zk_proof": zk_proof,
                 },
             )
 

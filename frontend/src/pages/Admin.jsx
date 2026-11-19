@@ -10,7 +10,8 @@ import {
   Layers,
   Activity,
   Inbox,
-  Fingerprint
+  Fingerprint,
+  KeyRound
 } from 'lucide-react'
 import PipelineStep from '../components/PipelineStep.jsx'
 import ShapChart from '../components/ShapChart.jsx'
@@ -200,6 +201,17 @@ function TxCard({ txState }) {
                     <Fingerprint className="w-3 h-3 text-cyan-400" />
                     <span>{result.watermark_id || 'Canary Signed'}</span>
                   </button>
+                  {result.zk_proof && (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: result.zk_proof, explanation: result.llm_explanation } }))}
+                      className="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 hover:bg-indigo-900/60 px-2 py-0.5 rounded-full border border-indigo-700/50 flex items-center gap-1 transition-colors"
+                      title="Verify Zero-Knowledge Compliance Proof"
+                    >
+                      <KeyRound className="w-3 h-3 text-indigo-400" />
+                      <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
+                    </button>
+                  )}
                   <span className="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full border border-gray-700">
                     {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI'}
                   </span>

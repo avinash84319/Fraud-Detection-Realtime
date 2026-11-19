@@ -22,7 +22,8 @@ import {
   User,
   Zap,
   X,
-  Fingerprint
+  Fingerprint,
+  KeyRound
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 import ShapChart from '../components/ShapChart.jsx'
@@ -386,6 +387,17 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
                 <Fingerprint className="w-3.5 h-3.5 text-cyan-400" />
                 <span>{result.watermark_id || 'Canary Signed'}</span>
               </button>
+              {result.zk_proof && (
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: result.zk_proof, explanation: result.llm_explanation } }))}
+                  className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5 transition-colors"
+                  title="Verify Zero-Knowledge Policy Compliance"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
+                </button>
+              )}
               <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 text-indigo-300 border border-indigo-500/40">
                 {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI Engine'}
               </span>

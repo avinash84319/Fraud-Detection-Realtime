@@ -10,19 +10,24 @@ import {
   BrainCircuit,
   Sparkles,
   Settings,
-  Fingerprint
+  Fingerprint,
+  KeyRound
 } from 'lucide-react'
 import Transactor from './pages/Transactor.jsx'
 import Admin from './pages/Admin.jsx'
 import Banker from './pages/Banker.jsx'
 import LlmSettingsModal from './components/LlmSettingsModal.jsx'
 import WatermarkInspectorModal from './components/WatermarkInspectorModal.jsx'
+import ZkProofModal from './components/ZkProofModal.jsx'
 
 function App() {
   const [isLlmModalOpen, setIsLlmModalOpen] = useState(false)
   const [llmConfig, setLlmConfig] = useState(null)
   const [isWatermarkModalOpen, setIsWatermarkModalOpen] = useState(false)
   const [watermarkInspectText, setWatermarkInspectText] = useState('')
+  const [isZkModalOpen, setIsZkModalOpen] = useState(false)
+  const [zkModalProof, setZkModalProof] = useState(null)
+  const [zkModalExplanation, setZkModalExplanation] = useState('')
 
   // Fetch initial LLM config
   useEffect(() => {
@@ -55,8 +60,16 @@ function App() {
     }
     window.addEventListener('open-watermark-inspector', handleOpenWatermark)
 
+    const handleOpenZk = (e) => {
+      setZkModalProof(e.detail?.proof || null)
+      setZkModalExplanation(e.detail?.explanation || '')
+      setIsZkModalOpen(true)
+    }
+    window.addEventListener('open-zk-inspector', handleOpenZk)
+
     return () => {
       window.removeEventListener('open-watermark-inspector', handleOpenWatermark)
+      window.removeEventListener('open-zk-inspector', handleOpenZk)
       if (ws) ws.close()
     }
   }, [])
@@ -168,6 +181,20 @@ function App() {
               <span className="hidden xl:inline font-medium">Canary Forensics</span>
             </button>
 
+            {/* Zero-Knowledge Explanation Verifier Quick Launch */}
+            <button
+              onClick={() => {
+                setZkModalProof(null)
+                setZkModalExplanation('')
+                setIsZkModalOpen(true)
+              }}
+              className="group flex items-center gap-1.5 bg-gray-900/90 hover:bg-gray-850 px-3 py-1.5 rounded-xl border border-gray-700/80 hover:border-indigo-500/50 text-[11px] text-gray-300 transition-all shadow-sm"
+              title="Open Zero-Knowledge Compliance & Explanation Verifier"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-indigo-400 group-hover:scale-110 transition-transform" />
+              <span className="hidden xl:inline font-medium">ZK Verifier</span>
+            </button>
+
             {/* Engine Status Indicator */}
             <div className="hidden sm:flex items-center gap-2 bg-gray-900/80 px-3 py-1.5 rounded-xl border border-gray-800 text-[11px] text-gray-400">
               <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
@@ -201,6 +228,14 @@ function App() {
         isOpen={isWatermarkModalOpen}
         onClose={() => setIsWatermarkModalOpen(false)}
         initialText={watermarkInspectText}
+      />
+
+      {/* Zero-Knowledge Explanation Verifier Modal */}
+      <ZkProofModal
+        isOpen={isZkModalOpen}
+        onClose={() => setIsZkModalOpen(false)}
+        initialProof={zkModalProof}
+        explanationText={zkModalExplanation}
       />
     </div>
   )

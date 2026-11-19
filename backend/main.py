@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 import database
 from llm_engine import llm_engine
 from watermark import watermark_engine
+from zk_engine import zk_engine
 from pipeline import pipeline
 from sample_transactions import SAMPLE_TRANSACTIONS
 
@@ -197,6 +198,71 @@ async def get_recent_watermarks():
         return watermark_engine.get_recent_canaries()
     except Exception as exc:
         logger.error("Failed to fetch recent watermarks: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Zero-Knowledge Compliance & Explanation Verification Endpoints (Objective 2)
+# ---------------------------------------------------------------------------
+
+class ZKVerifyRequest(BaseModel):
+    proof: dict
+    explanation_text: Optional[str] = None
+
+
+class ZKGenerateRequest(BaseModel):
+    tx_id: str
+    fraud_probability: float
+    is_fraud: bool
+    explanation_text: str
+    policy_threshold: float = 0.50
+    merchant: Optional[str] = "Simulated Store"
+    user_id: Optional[str] = "user_sim"
+
+
+@app.post("/api/zk/verify")
+async def verify_zk_proof(body: ZKVerifyRequest):
+    """
+    Public zero-knowledge proof verification endpoint.
+    Verifies Fiat-Shamir group equation and narrative consistency.
+    """
+    try:
+        res = zk_engine.verify_proof(
+            proof_payload=body.proof,
+            explanation_text=body.explanation_text
+        )
+        return res
+    except Exception as exc:
+        logger.error("ZK proof verification error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/zk/generate")
+async def generate_zk_proof(body: ZKGenerateRequest):
+    """Generate a Zero-Knowledge compliance proof for custom simulation."""
+    try:
+        proof = zk_engine.generate_compliance_proof(
+            tx_id=body.tx_id,
+            fraud_probability=body.fraud_probability,
+            is_fraud=body.is_fraud,
+            explanation_text=body.explanation_text,
+            policy_threshold=body.policy_threshold,
+            merchant=body.merchant or "Unknown",
+            user_id=body.user_id or "Unknown"
+        )
+        return proof
+    except Exception as exc:
+        logger.error("ZK proof generation error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/zk/recent")
+async def get_recent_zk_proofs():
+    """Get audit trail of recent Zero-Knowledge compliance proofs."""
+    try:
+        return zk_engine.get_recent_proofs()
+    except Exception as exc:
+        logger.error("Failed to fetch recent ZK proofs: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.get("/api/llm/config")

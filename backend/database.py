@@ -65,6 +65,10 @@ async def init_db():
             await db.execute("ALTER TABLE transaction_results ADD COLUMN watermark_meta TEXT")
         except Exception:
             pass
+        try:
+            await db.execute("ALTER TABLE transaction_results ADD COLUMN zk_proof_json TEXT")
+        except Exception:
+            pass
         await db.commit()
     logger.info("Database initialized.")
 
@@ -106,7 +110,7 @@ async def get_all_transactions() -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute("""
-            SELECT t.rowid, t.*, r.is_fraud, r.fraud_probability, r.shap_json, r.lime_json, r.llm_explanation, r.created_at as result_created_at, r.watermark_id, r.watermark_meta
+            SELECT t.rowid, t.*, r.is_fraud, r.fraud_probability, r.shap_json, r.lime_json, r.llm_explanation, r.created_at as result_created_at, r.watermark_id, r.watermark_meta, r.zk_proof_json
             FROM transactions t
             LEFT JOIN transaction_results r ON t.id = r.tx_id
             ORDER BY t.rowid DESC
@@ -119,6 +123,7 @@ async def get_all_transactions() -> list:
             d["shap_json"] = json.loads(d["shap_json"]) if d.get("shap_json") else None
             d["lime_json"] = json.loads(d["lime_json"]) if d.get("lime_json") else None
             wm_meta = json.loads(d["watermark_meta"]) if d.get("watermark_meta") else None
+            zk_proof = json.loads(d["zk_proof_json"]) if d.get("zk_proof_json") else None
             if d.get("is_fraud") is not None:
                 d["result"] = {
                     "is_fraud": bool(d["is_fraud"]),
@@ -128,6 +133,7 @@ async def get_all_transactions() -> list:
                     "llm_explanation": d.get("llm_explanation") or "",
                     "watermark_id": d.get("watermark_id"),
                     "watermark_meta": wm_meta,
+                    "zk_proof": zk_proof,
                 }
             else:
                 d["result"] = None
@@ -163,13 +169,14 @@ async def save_result(
     lime_values: dict = None,
     watermark_id: str = None,
     watermark_meta: dict = None,
+    zk_proof: dict = None,
 ):
-    """Save inference results for a transaction including Canary Watermark metadata."""
+    """Save inference results for a transaction including Canary Watermark & ZK Proof metadata."""
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """INSERT OR REPLACE INTO transaction_results
-               (tx_id, is_fraud, fraud_probability, shap_json, lime_json, llm_explanation, created_at, watermark_id, watermark_meta)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               (tx_id, is_fraud, fraud_probability, shap_json, lime_json, llm_explanation, created_at, watermark_id, watermark_meta, zk_proof_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 tx_id,
                 int(is_fraud),
@@ -180,20 +187,21 @@ async def save_result(
                 datetime.utcnow().isoformat(),
                 watermark_id,
                 json.dumps(watermark_meta) if watermark_meta else None,
+                json.dumps(zk_proof) if zk_proof else None,
             ),
         )
         await db.commit()
 
 
 async def get_transaction_with_result(tx_id: str) -> Optional[dict]:
-    """Return a single transaction with its features, results, and Canary Watermark metadata."""
+    """Return a single transaction with its features, results, Canary Watermark, and ZK Proof."""
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute("""
             SELECT t.rowid, t.*, 
                    f.feature_json,
                    r.is_fraud, r.fraud_probability, r.shap_json, r.lime_json, r.llm_explanation, r.created_at as result_created_at,
-                   r.watermark_id, r.watermark_meta
+                   r.watermark_id, r.watermark_meta, r.zk_proof_json
             FROM transactions t
             LEFT JOIN transaction_features f ON t.id = f.tx_id
             LEFT JOIN transaction_results r ON t.id = r.tx_id
@@ -208,6 +216,7 @@ async def get_transaction_with_result(tx_id: str) -> Optional[dict]:
         d["shap_json"] = json.loads(d["shap_json"]) if d.get("shap_json") else None
         d["lime_json"] = json.loads(d["lime_json"]) if d.get("lime_json") else None
         wm_meta = json.loads(d["watermark_meta"]) if d.get("watermark_meta") else None
+        zk_proof = json.loads(d["zk_proof_json"]) if d.get("zk_proof_json") else None
         if d.get("is_fraud") is not None:
             d["result"] = {
                 "is_fraud": bool(d["is_fraud"]),
@@ -217,6 +226,7 @@ async def get_transaction_with_result(tx_id: str) -> Optional[dict]:
                 "llm_explanation": d.get("llm_explanation") or "",
                 "watermark_id": d.get("watermark_id"),
                 "watermark_meta": wm_meta,
+                "zk_proof": zk_proof,
             }
         else:
             d["result"] = None
