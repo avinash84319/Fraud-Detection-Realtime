@@ -17,6 +17,7 @@ import {
 import PipelineStep from '../components/PipelineStep.jsx'
 import ShapChart from '../components/ShapChart.jsx'
 import LimeChart from '../components/LimeChart.jsx'
+import AiExplanationCard from '../components/AiExplanationCard.jsx'
 
 const WS_URL = window.location.protocol === 'https:' ? `wss://${window.location.host}/ws` : `ws://${window.location.hostname}:8000/ws`
 
@@ -186,53 +187,14 @@ function TxCard({ txState }) {
           </div>
 
           {result.llm_explanation && (
-            <div className="border border-blue-500/30 rounded-xl p-3 bg-gray-900/80 space-y-2">
-              <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-                <span className="text-[11px] font-bold text-blue-400 flex items-center gap-1.5">
-                  <BrainCircuit className="w-3.5 h-3.5" />
-                  <span>AI Risk Assessment Memo</span>
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: result.llm_explanation } }))}
-                    className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 hover:bg-cyan-900/60 px-2 py-0.5 rounded-full border border-cyan-700/50 flex items-center gap-1 transition-colors"
-                    title="Click to inspect Canary Watermark Forensics"
-                  >
-                    <Fingerprint className="w-3 h-3 text-cyan-400" />
-                    <span>{result.watermark_id || 'Canary Signed'}</span>
-                  </button>
-                  {result.zk_proof && (
-                    <button
-                      type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: result.zk_proof, explanation: result.llm_explanation } }))}
-                      className="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 hover:bg-indigo-900/60 px-2 py-0.5 rounded-full border border-indigo-700/50 flex items-center gap-1 transition-colors"
-                      title="Verify Zero-Knowledge Compliance Proof"
-                    >
-                      <KeyRound className="w-3 h-3 text-indigo-400" />
-                      <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
-                    </button>
-                  )}
-                  {result.moving_target && (
-                    <button
-                      type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
-                      className="text-[10px] font-mono text-amber-400 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 rounded-full border border-amber-700/50 flex items-center gap-1 transition-colors"
-                      title="Inspect Moving-Target Decision Boundary Status"
-                    >
-                      <Crosshair className="w-3 h-3 text-amber-400" />
-                      <span>τ={(result.moving_target.effective_threshold * 100).toFixed(1)}%</span>
-                    </button>
-                  )}
-                  <span className="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full border border-gray-700">
-                    {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI'}
-                  </span>
-                </div>
-              </div>
-              <div className="text-xs text-gray-200 whitespace-pre-wrap leading-relaxed font-sans">
-                {result.llm_explanation}
-              </div>
-            </div>
+            <AiExplanationCard
+              explanation={result.llm_explanation}
+              provider={result.llm_provider}
+              model={result.llm_model}
+              watermarkId={result.watermark_id}
+              zkProof={result.zk_proof}
+              movingTarget={result.moving_target}
+            />
           )}
         </div>
       )}

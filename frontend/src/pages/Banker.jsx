@@ -29,6 +29,7 @@ import {
 import CategoryIcon from '../components/CategoryIcon.jsx'
 import ShapChart from '../components/ShapChart.jsx'
 import LimeChart from '../components/LimeChart.jsx'
+import AiExplanationCard from '../components/AiExplanationCard.jsx'
 
 const WS_URL = window.location.protocol === 'https:' ? `wss://${window.location.host}/ws` : `ws://${window.location.hostname}:8000/ws`
 
@@ -367,59 +368,14 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
 
       {/* 3. AI Contextual & Behavioral Explanation */}
       {isDone && result?.llm_explanation && (
-        <div className="bg-gray-800/90 rounded-2xl p-5 border border-gray-700/80 shadow-lg space-y-3">
-          <div className="flex items-center justify-between border-b border-gray-700/80 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/30">
-                <BrainCircuit className="w-5 h-5 text-indigo-400" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-white">Contextual Risk & Behavioral Analysis</h2>
-                <p className="text-[11px] text-gray-400">Ground-truth domain reasoning covering merchant reputation, temporal windows, and location corridors</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: result.llm_explanation } }))}
-                className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/70 text-cyan-300 border border-cyan-500/40 flex items-center gap-1.5 transition-colors"
-                title="Inspect Cryptographic Canary Watermark & Provenance"
-              >
-                <Fingerprint className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{result.watermark_id || 'Canary Signed'}</span>
-              </button>
-              {result.zk_proof && (
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: result.zk_proof, explanation: result.llm_explanation } }))}
-                  className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5 transition-colors"
-                  title="Verify Zero-Knowledge Policy Compliance"
-                >
-                  <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
-                </button>
-              )}
-              {result.moving_target && (
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
-                  className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-950/70 hover:bg-amber-900/70 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-colors"
-                  title="Inspect Moving-Target Decision Boundary Status"
-                >
-                  <Crosshair className="w-3.5 h-3.5 text-amber-400" />
-                  <span>τ={(result.moving_target.effective_threshold * 100).toFixed(1)}%</span>
-                </button>
-              )}
-              <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 text-indigo-300 border border-indigo-500/40">
-                {result.llm_provider ? `${result.llm_provider.toUpperCase()} · ${result.llm_model}` : 'FraudLens AI Engine'}
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-gray-900/80 rounded-xl p-4 border border-gray-700/80 text-xs text-gray-200 leading-relaxed font-sans whitespace-pre-wrap">
-            {result.llm_explanation}
-          </div>
-        </div>
+        <AiExplanationCard
+          explanation={result.llm_explanation}
+          provider={result.llm_provider}
+          model={result.llm_model}
+          watermarkId={result.watermark_id}
+          zkProof={result.zk_proof}
+          movingTarget={result.moving_target}
+        />
       )}
 
       {/* 4. Dual Explainability Engine: SHAP & LIME */}

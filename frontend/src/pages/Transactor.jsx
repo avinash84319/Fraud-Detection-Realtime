@@ -33,6 +33,7 @@ import {
   Crosshair
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
+import AiExplanationCard from '../components/AiExplanationCard.jsx'
 
 const WS_URL = window.location.protocol === 'https:' ? `wss://${window.location.host}/ws` : `ws://${window.location.hostname}:8000/ws`
 
@@ -681,53 +682,12 @@ function ReceiptModal({ tx, onClose }) {
         )}
 
         {res?.llm_explanation && (
-          <div className="bg-gray-950 p-3.5 rounded-xl border border-cyan-500/30 space-y-2">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-              <span className="text-xs font-bold text-cyan-400 flex items-center gap-1.5">
-                <BrainCircuit className="w-3.5 h-3.5" />
-                <span>AI Risk Assessment Memo</span>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: res.llm_explanation } }))}
-                  className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 hover:bg-cyan-900/60 px-2 py-0.5 rounded-full border border-cyan-700/50 flex items-center gap-1 transition-colors"
-                  title="Inspect Canary Watermark Forensics"
-                >
-                  <Fingerprint className="w-3 h-3 text-cyan-400" />
-                  <span>{res.watermark_id || 'Canary Signed'}</span>
-                </button>
-                {res.zk_proof && (
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: res.zk_proof, explanation: res.llm_explanation } }))}
-                    className="text-[10px] font-mono text-indigo-400 bg-indigo-950/60 hover:bg-indigo-900/60 px-2 py-0.5 rounded-full border border-indigo-700/50 flex items-center gap-1 transition-colors"
-                    title="Verify Zero-Knowledge Policy Compliance"
-                  >
-                    <KeyRound className="w-3 h-3 text-indigo-400" />
-                    <span>{res.zk_proof.proof_id || 'ZK Proof'}</span>
-                  </button>
-                )}
-                {res.moving_target && (
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
-                    className="text-[10px] font-mono text-amber-400 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 rounded-full border border-amber-700/50 flex items-center gap-1 transition-colors"
-                    title="Moving-Target Decision Boundary Status"
-                  >
-                    <Crosshair className="w-3 h-3 text-amber-400" />
-                    <span>τ={(res.moving_target.effective_threshold * 100).toFixed(1)}%</span>
-                  </button>
-                )}
-                <span className="text-[10px] font-mono text-gray-400 bg-gray-900 px-2 py-0.5 rounded-full border border-gray-800">
-                  FraudLens AI
-                </span>
-              </div>
-            </div>
-            <div className="text-[11px] text-gray-300 font-sans leading-relaxed max-h-48 overflow-y-auto whitespace-pre-wrap">
-              {res.llm_explanation}
-            </div>
-          </div>
+          <AiExplanationCard
+            explanation={res.llm_explanation}
+            watermarkId={res.watermark_id}
+            zkProof={res.zk_proof}
+            movingTarget={res.moving_target}
+          />
         )}
 
         <div className="flex justify-end pt-2 border-t border-gray-800">
