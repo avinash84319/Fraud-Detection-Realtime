@@ -18,6 +18,7 @@ import database
 from llm_engine import llm_engine
 from watermark import watermark_engine
 from zk_engine import zk_engine
+from moving_target import moving_target_engine
 from pipeline import pipeline
 from sample_transactions import SAMPLE_TRANSACTIONS
 
@@ -263,6 +264,49 @@ async def get_recent_zk_proofs():
         return zk_engine.get_recent_proofs()
     except Exception as exc:
         logger.error("Failed to fetch recent ZK proofs: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Moving-Target Decision Boundaries & Probing Defense Endpoints (Objective 3)
+# ---------------------------------------------------------------------------
+
+class SimulateProbeRequest(BaseModel):
+    tenant_id: Optional[str] = "probing_adversary_bot"
+
+
+@app.get("/api/moving-target/telemetry")
+async def get_moving_target_telemetry():
+    """Get live moving-target threshold telemetry, active tenant shifts, and boundary probing alarms."""
+    try:
+        return moving_target_engine.get_telemetry_state()
+    except Exception as exc:
+        logger.error("Failed to fetch moving target telemetry: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/moving-target/simulate-probe")
+async def simulate_probing_attack(body: SimulateProbeRequest):
+    """
+    Run an adversarial decision-boundary probing simulation.
+    Demonstrates micro-jitter, velocity detection, and dynamic defensive escalation.
+    """
+    try:
+        res = moving_target_engine.simulate_probing_sequence(tenant_id=body.tenant_id or "probing_bot")
+        return {"status": "simulation_complete", "probes": res}
+    except Exception as exc:
+        logger.error("Failed to simulate boundary probe: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/moving-target/reset")
+async def reset_moving_target_tenant(body: SimulateProbeRequest):
+    """Reset moving-target defense state for a tenant."""
+    try:
+        moving_target_engine.reset_tenant(tenant_id=body.tenant_id or "probing_bot")
+        return {"status": "tenant_reset", "tenant_id": body.tenant_id}
+    except Exception as exc:
+        logger.error("Failed to reset tenant moving target state: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.get("/api/llm/config")

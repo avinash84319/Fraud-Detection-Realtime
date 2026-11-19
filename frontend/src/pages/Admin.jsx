@@ -11,7 +11,8 @@ import {
   Activity,
   Inbox,
   Fingerprint,
-  KeyRound
+  KeyRound,
+  Crosshair
 } from 'lucide-react'
 import PipelineStep from '../components/PipelineStep.jsx'
 import ShapChart from '../components/ShapChart.jsx'
@@ -210,6 +211,17 @@ function TxCard({ txState }) {
                     >
                       <KeyRound className="w-3 h-3 text-indigo-400" />
                       <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
+                    </button>
+                  )}
+                  {result.moving_target && (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
+                      className="text-[10px] font-mono text-amber-400 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 rounded-full border border-amber-700/50 flex items-center gap-1 transition-colors"
+                      title="Inspect Moving-Target Decision Boundary Status"
+                    >
+                      <Crosshair className="w-3 h-3 text-amber-400" />
+                      <span>τ={(result.moving_target.effective_threshold * 100).toFixed(1)}%</span>
                     </button>
                   )}
                   <span className="text-[10px] font-mono text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full border border-gray-700">

@@ -23,7 +23,8 @@ import {
   Zap,
   X,
   Fingerprint,
-  KeyRound
+  KeyRound,
+  Crosshair
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 import ShapChart from '../components/ShapChart.jsx'
@@ -396,6 +397,17 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
                 >
                   <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
                   <span>{result.zk_proof.proof_id || 'ZK Proof'}</span>
+                </button>
+              )}
+              {result.moving_target && (
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
+                  className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-950/70 hover:bg-amber-900/70 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-colors"
+                  title="Inspect Moving-Target Decision Boundary Status"
+                >
+                  <Crosshair className="w-3.5 h-3.5 text-amber-400" />
+                  <span>τ={(result.moving_target.effective_threshold * 100).toFixed(1)}%</span>
                 </button>
               )}
               <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-950/70 text-indigo-300 border border-indigo-500/40">

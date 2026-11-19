@@ -29,7 +29,8 @@ import {
   ArrowUpRight,
   BrainCircuit,
   Fingerprint,
-  KeyRound
+  KeyRound,
+  Crosshair
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 
@@ -707,6 +708,17 @@ function ReceiptModal({ tx, onClose }) {
                     <span>{res.zk_proof.proof_id || 'ZK Proof'}</span>
                   </button>
                 )}
+                {res.moving_target && (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
+                    className="text-[10px] font-mono text-amber-400 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 rounded-full border border-amber-700/50 flex items-center gap-1 transition-colors"
+                    title="Moving-Target Decision Boundary Status"
+                  >
+                    <Crosshair className="w-3 h-3 text-amber-400" />
+                    <span>τ={(res.moving_target.effective_threshold * 100).toFixed(1)}%</span>
+                  </button>
+                )}
                 <span className="text-[10px] font-mono text-gray-400 bg-gray-900 px-2 py-0.5 rounded-full border border-gray-800">
                   FraudLens AI
                 </span>
@@ -980,6 +992,15 @@ export default function Transactor() {
           >
             <AlertTriangle className="w-4 h-4 text-red-400" />
             <span>Simulate Fraud Anomaly</span>
+          </button>
+
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent('open-moving-target-modal'))}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/40 transition-all flex items-center gap-2 shadow-sm shadow-amber-950/40"
+            title="Launch Adversarial Decision-Boundary Probing Attack Simulation"
+          >
+            <Crosshair className="w-4 h-4 text-amber-400" />
+            <span>Boundary Probe Shield</span>
           </button>
 
           <button

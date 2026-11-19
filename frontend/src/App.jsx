@@ -11,7 +11,8 @@ import {
   Sparkles,
   Settings,
   Fingerprint,
-  KeyRound
+  KeyRound,
+  Crosshair
 } from 'lucide-react'
 import Transactor from './pages/Transactor.jsx'
 import Admin from './pages/Admin.jsx'
@@ -19,6 +20,7 @@ import Banker from './pages/Banker.jsx'
 import LlmSettingsModal from './components/LlmSettingsModal.jsx'
 import WatermarkInspectorModal from './components/WatermarkInspectorModal.jsx'
 import ZkProofModal from './components/ZkProofModal.jsx'
+import MovingTargetModal from './components/MovingTargetModal.jsx'
 
 function App() {
   const [isLlmModalOpen, setIsLlmModalOpen] = useState(false)
@@ -28,6 +30,7 @@ function App() {
   const [isZkModalOpen, setIsZkModalOpen] = useState(false)
   const [zkModalProof, setZkModalProof] = useState(null)
   const [zkModalExplanation, setZkModalExplanation] = useState('')
+  const [isMovingTargetModalOpen, setIsMovingTargetModalOpen] = useState(false)
 
   // Fetch initial LLM config
   useEffect(() => {
@@ -67,9 +70,15 @@ function App() {
     }
     window.addEventListener('open-zk-inspector', handleOpenZk)
 
+    const handleOpenMovingTarget = () => {
+      setIsMovingTargetModalOpen(true)
+    }
+    window.addEventListener('open-moving-target-modal', handleOpenMovingTarget)
+
     return () => {
       window.removeEventListener('open-watermark-inspector', handleOpenWatermark)
       window.removeEventListener('open-zk-inspector', handleOpenZk)
+      window.removeEventListener('open-moving-target-modal', handleOpenMovingTarget)
       if (ws) ws.close()
     }
   }, [])
@@ -195,6 +204,16 @@ function App() {
               <span className="hidden xl:inline font-medium">ZK Verifier</span>
             </button>
 
+            {/* Moving-Target Decision Boundaries Quick Launch */}
+            <button
+              onClick={() => setIsMovingTargetModalOpen(true)}
+              className="group flex items-center gap-1.5 bg-gray-900/90 hover:bg-gray-850 px-3 py-1.5 rounded-xl border border-gray-700/80 hover:border-amber-500/50 text-[11px] text-gray-300 transition-all shadow-sm"
+              title="Open Moving-Target Decision Boundaries & Probing Shield"
+            >
+              <Crosshair className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+              <span className="hidden xl:inline font-medium">Moving Target</span>
+            </button>
+
             {/* Engine Status Indicator */}
             <div className="hidden sm:flex items-center gap-2 bg-gray-900/80 px-3 py-1.5 rounded-xl border border-gray-800 text-[11px] text-gray-400">
               <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
@@ -236,6 +255,12 @@ function App() {
         onClose={() => setIsZkModalOpen(false)}
         initialProof={zkModalProof}
         explanationText={zkModalExplanation}
+      />
+
+      {/* Moving-Target Decision Boundaries & Probing Shield Modal */}
+      <MovingTargetModal
+        isOpen={isMovingTargetModalOpen}
+        onClose={() => setIsMovingTargetModalOpen(false)}
       />
     </div>
   )

@@ -18,6 +18,7 @@ import database
 from llm_engine import llm_engine
 from watermark import watermark_engine
 from zk_engine import zk_engine
+from moving_target import moving_target_engine
 from model.train import generate_synthetic_data
 
 logger = logging.getLogger(__name__)
@@ -345,6 +346,19 @@ class FraudPipeline:
             # 5. Run model + SHAP + LIME (CPU-bound)
             result = await asyncio.to_thread(self.run_inference, features)
 
+            # 5b. Moving-Target Decision Boundaries & Probing Detection (Objective 3)
+            mt_decision = moving_target_engine.evaluate(
+                tx_id=tx_id,
+                fraud_probability=result["fraud_probability"],
+                merchant=tx.get("merchant", "unknown"),
+                user_id=tx.get("user_id", "unknown"),
+                amount=tx.get("amount", 0.0),
+            )
+            # Apply dynamic adaptive threshold
+            result["is_fraud"] = mt_decision["is_fraud"]
+            result["effective_threshold"] = mt_decision["effective_threshold"]
+            result["moving_target"] = mt_decision
+
             # 6. Multi-provider Contextual / LLM explanation (async I/O)
             llm_explanation, llm_provider, llm_model = await self.get_llm_explanation(
                 tx,
@@ -373,12 +387,12 @@ class FraudPipeline:
                 fraud_probability=result["fraud_probability"],
                 is_fraud=result["is_fraud"],
                 explanation_text=watermarked_explanation,
-                policy_threshold=0.50,
-                merchant=raw_tx.get("merchant", "Unknown"),
-                user_id=raw_tx.get("user_id", "Unknown"),
+                policy_threshold=mt_decision["effective_threshold"],
+                merchant=tx.get("merchant", "Unknown"),
+                user_id=tx.get("user_id", "Unknown"),
             )
 
-            # 9. Persist result with Canary Watermark & ZK Proof
+            # 9. Persist result with Canary Watermark, ZK Proof & Moving Target Telemetry
             await database.save_result(
                 tx_id,
                 result["is_fraud"],
@@ -389,16 +403,18 @@ class FraudPipeline:
                 watermark_id=watermark_id,
                 watermark_meta=watermark_meta,
                 zk_proof=zk_proof,
+                moving_target=mt_decision,
             )
             await database.update_tx_status(tx_id, "inference_done")
 
-            # 10. Broadcast completion with SHAP, LIME, LLM explanation, Canary Watermark & ZK Proof
+            # 10. Broadcast completion with SHAP, LIME, LLM explanation, Canary Watermark, ZK Proof & Moving Target
             await broadcast_fn(
                 "inference_done",
                 tx_id,
                 {
                     "is_fraud": result["is_fraud"],
                     "fraud_probability": result["fraud_probability"],
+                    "effective_threshold": mt_decision["effective_threshold"],
                     "shap_values": result["shap_values"],
                     "lime_values": result.get("lime_values", {}),
                     "llm_explanation": watermarked_explanation,
@@ -407,6 +423,7 @@ class FraudPipeline:
                     "watermark_id": watermark_id,
                     "watermark_meta": watermark_meta,
                     "zk_proof": zk_proof,
+                    "moving_target": mt_decision,
                 },
             )
 
