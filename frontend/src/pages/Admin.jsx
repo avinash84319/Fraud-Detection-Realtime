@@ -189,6 +189,8 @@ function TxCard({ txState }) {
           {result.llm_explanation && (
             <AiExplanationCard
               explanation={result.llm_explanation}
+              shapValues={shap}
+              limeValues={limeRules}
               provider={result.llm_provider}
               model={result.llm_model}
               watermarkId={result.watermark_id}

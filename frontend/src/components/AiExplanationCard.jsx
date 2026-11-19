@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BrainCircuit,
   Fingerprint,
@@ -12,8 +12,14 @@ import {
   ShieldAlert,
   ShieldCheck,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  BarChart3,
+  Sliders,
+  Layers,
+  ArrowRight
 } from 'lucide-react';
+import ShapChart from './ShapChart.jsx';
+import LimeChart from './LimeChart.jsx';
 
 /**
  * Parses raw explanation text into structured sections.
@@ -21,7 +27,7 @@ import {
 function parseExplanation(rawText) {
   if (!rawText) return null;
 
-  // Strip invisible canary zero-width characters for visual rendering
+  // Strip invisible canary zero-width characters for clean rendering
   const clean = rawText.replace(/[\u200b\u200c\u200d\ufeff]/g, '').trim();
   const isFraud = /🚨|FRAUD|FLAGGED|ANOMALY|HIGH RISK/i.test(clean);
 
@@ -71,6 +77,52 @@ function parseExplanation(rawText) {
     rawText: clean,
     isStructured,
   };
+}
+
+/**
+ * Normalizes SHAP data from objects, JSON strings, or arrays.
+ */
+function normalizeShap(shapInput) {
+  if (!shapInput) return [];
+  if (Array.isArray(shapInput)) return shapInput;
+  let obj = shapInput;
+  if (typeof shapInput === 'string') {
+    try {
+      obj = JSON.parse(shapInput);
+    } catch {
+      return [];
+    }
+  }
+  if (typeof obj === 'object') {
+    return Object.entries(obj).map(([name, value]) => ({
+      name,
+      value: typeof value === 'number' ? value : parseFloat(value) || 0,
+    }));
+  }
+  return [];
+}
+
+/**
+ * Normalizes LIME data from objects, JSON strings, or arrays.
+ */
+function normalizeLime(limeInput) {
+  if (!limeInput) return [];
+  if (Array.isArray(limeInput)) return limeInput;
+  let obj = limeInput;
+  if (typeof limeInput === 'string') {
+    try {
+      obj = JSON.parse(limeInput);
+    } catch {
+      return [];
+    }
+  }
+  if (typeof obj === 'object') {
+    return Object.entries(obj).map(([rule, weight]) => ({
+      rule,
+      weight: typeof weight === 'number' ? weight : parseFloat(weight) || 0,
+    }));
+  }
+  return [];
 }
 
 /**
@@ -133,6 +185,8 @@ function formatBulletText(text) {
 
 export default function AiExplanationCard({
   explanation,
+  shapValues = null,
+  limeValues = null,
   provider = '',
   model = '',
   watermarkId = '',
@@ -141,12 +195,15 @@ export default function AiExplanationCard({
   onOpenWatermark = null,
   onOpenZk = null,
   onOpenMovingTarget = null,
-  compact = false,
 }) {
+  const [activePerspective, setActivePerspective] = useState('all'); // 'llm' | 'shap' | 'lime' | 'all'
+
   const parsed = parseExplanation(explanation);
   if (!parsed) return null;
 
   const isFraud = parsed.isFraud;
+  const normalizedShap = normalizeShap(shapValues);
+  const normalizedLime = normalizeLime(limeValues);
 
   return (
     <div
@@ -171,7 +228,7 @@ export default function AiExplanationCard({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-white tracking-wide">
-                AI Risk Intelligence Memo
+                Tri-Perspective Explainability Suite
               </span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
@@ -184,14 +241,13 @@ export default function AiExplanationCard({
               </span>
             </div>
             <p className="text-xs text-gray-400 mt-0.5">
-              Domain-grounded explainability & multi-layer cryptographic verification
+              Multi-model explainability: LLM Context + SHAP Mathematical Weights + LIME Boundary Rules
             </p>
           </div>
         </div>
 
         {/* Action Badges */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Canary Watermark Badge */}
           {watermarkId && (
             <button
               type="button"
@@ -204,7 +260,6 @@ export default function AiExplanationCard({
             </button>
           )}
 
-          {/* ZK Proof Badge */}
           {zkProof && (
             <button
               type="button"
@@ -217,7 +272,6 @@ export default function AiExplanationCard({
             </button>
           )}
 
-          {/* Moving-Target Boundary Badge */}
           {movingTarget && (
             <button
               type="button"
@@ -230,46 +284,131 @@ export default function AiExplanationCard({
             </button>
           )}
 
-          {/* Engine Model Tag */}
           <span className="text-xs font-mono text-gray-300 bg-gray-900 px-2.5 py-1 rounded-lg border border-gray-700/80">
             {provider ? `${provider.toUpperCase()} · ${model || 'v2'}` : 'FraudLens AI'}
           </span>
         </div>
       </div>
 
-      {/* Main Content Body with Larger, Elegant Typography */}
-      <div className="p-5 space-y-4">
-        {/* Banner Line if present */}
-        {parsed.headerLine && (
-          <div
-            className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-              isFraud
-                ? 'bg-red-950/30 border-red-500/40 text-red-200'
-                : 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+      {/* THREE PERSPECTIVES SWITCHER TOOLBAR */}
+      <div className="bg-gray-950/70 border-b border-gray-800/80 px-5 py-2.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-1.5 bg-gray-900/90 p-1 rounded-xl border border-gray-800 text-xs">
+          <button
+            type="button"
+            onClick={() => setActivePerspective('all')}
+            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+              activePerspective === 'all'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
+                : 'text-gray-400 hover:text-white'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              {isFraud ? (
-                <ShieldAlert className="w-5 h-5 text-red-400 flex-shrink-0" />
-              ) : (
-                <ShieldCheck className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-              )}
-              <span className="text-sm font-bold tracking-wide">
-                {parsed.headerLine}
-              </span>
-            </div>
-            <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-gray-900/80 border border-gray-700">
-              Real-time
-            </span>
-          </div>
-        )}
+            <Layers className="w-3.5 h-3.5" />
+            <span>360° All Perspectives</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePerspective('llm')}
+            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+              activePerspective === 'llm'
+                ? 'bg-cyan-600 text-white shadow-md'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <BrainCircuit className="w-3.5 h-3.5 text-cyan-200" />
+            <span>1. LLM Context Story</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePerspective('shap')}
+            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+              activePerspective === 'shap'
+                ? 'bg-blue-600 text-white shadow-md'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-blue-200" />
+            <span>2. SHAP Feature Weights</span>
+            {normalizedShap.length > 0 && (
+              <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full font-mono">{normalizedShap.length}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePerspective('lime')}
+            className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+              activePerspective === 'lime'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5 text-amber-200" />
+            <span>3. LIME Decision Rules</span>
+            {normalizedLime.length > 0 && (
+              <span className="text-[10px] bg-black/40 px-1.5 py-0.2 rounded-full font-mono">{normalizedLime.length}</span>
+            )}
+          </button>
+        </div>
 
-        {/* Structured Grid of Observations */}
-        {parsed.isStructured ? (
-          <>
-            {/* Factor Cards Grid */}
-            {parsed.bulletItems.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+        <div className="text-[11px] text-gray-400 hidden sm:block">
+          Perspective: <span className="font-semibold text-gray-200 capitalize">{activePerspective === 'all' ? 'Unified Executive & Mathematical Suite' : `${activePerspective.toUpperCase()} Angle`}</span>
+        </div>
+      </div>
+
+      {/* Main Content Body */}
+      <div className="p-5 space-y-6">
+
+        {/* ========================================================================= */}
+        {/* PERSPECTIVE 1: LLM EXECUTIVE STORY (Context & Behavioral Narrative)        */}
+        {/* ========================================================================= */}
+        {(activePerspective === 'all' || activePerspective === 'llm') && (
+          <div className="space-y-3.5 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 bg-cyan-500/10 text-cyan-400 rounded-lg border border-cyan-500/20">
+                  <BrainCircuit className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Perspective 1: LLM Executive Story</span>
+                    <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800">
+                      Contextual Narrative
+                    </span>
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Translates raw mathematical parameters into a plain-English behavioral narrative for bank managers and cardholders.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Banner Line */}
+            {parsed.headerLine && (
+              <div
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                  isFraud
+                    ? 'bg-red-950/30 border-red-500/40 text-red-200'
+                    : 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  {isFraud ? (
+                    <ShieldAlert className="w-5 h-5 text-red-400 flex-shrink-0" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                  )}
+                  <span className="text-sm font-bold tracking-wide">
+                    {parsed.headerLine}
+                  </span>
+                </div>
+                <span className="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-gray-900/80 border border-gray-700">
+                  Decision
+                </span>
+              </div>
+            )}
+
+            {/* 2-Column Observation Cards */}
+            {parsed.isStructured ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {parsed.bulletItems.map((item, idx) => {
                   const meta = getBulletMeta(item);
                   const Icon = meta.icon;
@@ -295,36 +434,23 @@ export default function AiExplanationCard({
                   );
                 })}
               </div>
-            )}
-
-            {/* Attribution Signals (SHAP & LIME) */}
-            {parsed.attributionItems.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-gray-950/80 border border-indigo-900/40 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-indigo-300">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Feature Attribution Telemetry</span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-                  {parsed.attributionItems.map((attr, idx) => (
-                    <div
-                      key={idx}
-                      className="p-2.5 rounded-lg bg-gray-900/90 border border-gray-800 text-gray-300 flex items-start gap-2"
-                    >
-                      <div className="w-1.5 h-1.5 rounded-full bg-indigo-400 mt-1.5 flex-shrink-0" />
-                      <span className="font-mono text-xs leading-relaxed">{attr}</span>
-                    </div>
-                  ))}
-                </div>
+            ) : (
+              <div className="space-y-3 bg-gray-950/70 p-4 rounded-xl border border-gray-800/80">
+                {parsed.normalParagraphs.map((para, idx) => (
+                  <p key={idx} className="text-sm text-gray-200 leading-relaxed font-sans">
+                    {para}
+                  </p>
+                ))}
               </div>
             )}
 
-            {/* Final Verdict Callout Box */}
+            {/* Executive Verdict Callout */}
             {parsed.verdictLine && (
               <div
                 className={`p-4 rounded-xl border flex items-start gap-3 ${
                   isFraud
-                    ? 'bg-red-950/20 border-red-500/40 text-red-200'
-                    : 'bg-emerald-950/20 border-emerald-500/40 text-emerald-200'
+                    ? 'bg-red-950/25 border-red-500/40 text-red-200'
+                    : 'bg-emerald-950/25 border-emerald-500/40 text-emerald-200'
                 }`}
               >
                 {isFraud ? (
@@ -342,20 +468,121 @@ export default function AiExplanationCard({
                 </div>
               </div>
             )}
-          </>
-        ) : (
-          /* Plain Prose Paragraphs (e.g. from Custom External LLMs) */
-          <div className="space-y-3.5 bg-gray-950/70 p-4 rounded-xl border border-gray-800/80">
-            {parsed.normalParagraphs.map((para, idx) => (
-              <p
-                key={idx}
-                className="text-sm text-gray-200 leading-relaxed font-sans tracking-wide"
-              >
-                {para}
-              </p>
-            ))}
           </div>
         )}
+
+        {/* ========================================================================= */}
+        {/* PERSPECTIVE 2: SHAP PERSPECTIVE (Global Game-Theoretic Feature Weights)    */}
+        {/* ========================================================================= */}
+        {(activePerspective === 'all' || activePerspective === 'shap') && (
+          <div className="space-y-3.5 animate-in fade-in duration-150 pt-2 border-t border-gray-800/60">
+            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 bg-blue-500/10 text-blue-400 rounded-lg border border-blue-500/20">
+                  <BarChart3 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Perspective 2: SHAP Feature Attribution</span>
+                    <span className="text-[10px] font-mono text-blue-400 bg-blue-950/60 px-2 py-0.5 rounded border border-blue-800">
+                      Game Theory Math
+                    </span>
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Measures exactly how much each individual input feature pushed the fraud risk score higher (+) or lower (-).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Embedded SHAP Chart & Analysis */}
+            <div className="bg-gray-950/70 p-4 rounded-xl border border-gray-800 space-y-3">
+              {normalizedShap.length > 0 ? (
+                <>
+                  <div className="text-xs text-gray-300 font-medium flex items-center justify-between">
+                    <span>Relative Feature Contribution Values (Additive Shapley Importance):</span>
+                    <span className="text-[11px] text-gray-400 font-mono">Higher absolute value = Stronger influence</span>
+                  </div>
+                  <ShapChart features={normalizedShap} />
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-gray-300 leading-relaxed">
+                    Feature weights extracted from the ML pipeline:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {(parsed.attributionItems.filter(i => i.toLowerCase().includes('shap') || !i.toLowerCase().includes('lime'))).map((attr, idx) => (
+                      <div key={idx} className="p-2.5 rounded-lg bg-gray-900 border border-gray-800 font-mono text-blue-300">
+                        {attr}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="p-3 bg-blue-950/30 rounded-lg border border-blue-500/30 text-xs text-blue-200 leading-relaxed">
+                <strong className="text-white">What SHAP tells the bank:</strong> It reveals the exact mathematical weight of each variable. For instance, an extreme transaction amount or unfamiliar foreign terminal adds positive weight directly driving the algorithm towards a block decision.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* PERSPECTIVE 3: LIME PERSPECTIVE (Local Surrogate Decision Boundary Rules)  */}
+        {/* ========================================================================= */}
+        {(activePerspective === 'all' || activePerspective === 'lime') && (
+          <div className="space-y-3.5 animate-in fade-in duration-150 pt-2 border-t border-gray-800/60">
+            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 bg-amber-500/10 text-amber-400 rounded-lg border border-amber-500/20">
+                  <Sliders className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <span>Perspective 3: LIME Local Decision Rules</span>
+                    <span className="text-[10px] font-mono text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800">
+                      Surrogate Thresholds
+                    </span>
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Discovers the local IF-THEN threshold rules that triggered in the immediate neighborhood of this swipe.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Embedded LIME Chart & Analysis */}
+            <div className="bg-gray-950/70 p-4 rounded-xl border border-gray-800 space-y-3">
+              {normalizedLime.length > 0 ? (
+                <>
+                  <div className="text-xs text-gray-300 font-medium flex items-center justify-between">
+                    <span>Active Local Decision Rules & Threshold Multipliers:</span>
+                    <span className="text-[11px] text-gray-400 font-mono">Surrogate rule significance</span>
+                  </div>
+                  <LimeChart rules={normalizedLime} />
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-gray-300 leading-relaxed">
+                    Local surrogate rules detected by the explainability engine:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {(parsed.attributionItems.filter(i => i.toLowerCase().includes('lime'))).map((attr, idx) => (
+                      <div key={idx} className="p-2.5 rounded-lg bg-gray-900 border border-gray-800 font-mono text-amber-300">
+                        {attr}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="p-3 bg-amber-950/30 rounded-lg border border-amber-500/30 text-xs text-amber-200 leading-relaxed">
+                <strong className="text-white">What LIME tells the bank:</strong> LIME creates a simplified decision boundary right around this single transaction. It answers: <em>"If this transaction had been under ₹25,000, would it have passed?"</em> It isolates the tipping-point conditions that triggered the alert.
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );

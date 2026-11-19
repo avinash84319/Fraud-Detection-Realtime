@@ -370,6 +370,8 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {isDone && result?.llm_explanation && (
         <AiExplanationCard
           explanation={result.llm_explanation}
+          shapValues={shapList}
+          limeValues={limeList}
           provider={result.llm_provider}
           model={result.llm_model}
           watermarkId={result.watermark_id}

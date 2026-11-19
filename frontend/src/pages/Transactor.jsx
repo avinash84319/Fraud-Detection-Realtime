@@ -684,6 +684,8 @@ function ReceiptModal({ tx, onClose }) {
         {res?.llm_explanation && (
           <AiExplanationCard
             explanation={res.llm_explanation}
+            shapValues={res.shap_values || res.shap_json}
+            limeValues={res.lime_values || res.lime_json}
             watermarkId={res.watermark_id}
             zkProof={res.zk_proof}
             movingTarget={res.moving_target}
