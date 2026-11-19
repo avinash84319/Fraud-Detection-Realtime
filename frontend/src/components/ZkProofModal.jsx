@@ -101,11 +101,11 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                   Zero-Knowledge Explanation Verifier
                 </h3>
                 <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  Fiat-Shamir NIZK
+                  Zero-Knowledge Proof
                 </span>
               </div>
               <p className="text-xs text-gray-400">
-                Mathematical proof of fraud policy compliance & explanation consistency without revealing private features or raw model weights.
+                Proves the fraud policy was followed honestly without exposing secret algorithms or private customer data.
               </p>
             </div>
           </div>
@@ -241,7 +241,7 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                               ) : (
                                 <X className="w-3.5 h-3.5 text-red-400" />
                               )}
-                              <span>Group Invariant (g^z1 · h^z2)</span>
+                              <span>1. Mathematical Safe Check (Valid Formula)</span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px]">
                               {verificationResult.challenge_verified ? (
@@ -249,7 +249,7 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                               ) : (
                                 <X className="w-3.5 h-3.5 text-red-400" />
                               )}
-                              <span>Fiat-Shamir Challenge Integrity</span>
+                              <span>2. Anti-Cheat Challenge Check</span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px]">
                               {verificationResult.explanation_consistency ? (
@@ -257,7 +257,7 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                               ) : (
                                 <X className="w-3.5 h-3.5 text-red-400" />
                               )}
-                              <span>Explanation Hash Consistency</span>
+                              <span>3. Explanation Unchanged (Tamper-Free)</span>
                             </div>
                           </div>
                         </div>
@@ -267,12 +267,13 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
 
                   {/* Mathematical Parameters Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Pedersen Commitment */}
+                    {/* 1. Locked Score Vault (Pedersen Commitment) */}
                     <div className="p-3.5 rounded-xl bg-gray-950/60 border border-gray-800 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
                           <Binary className="w-3.5 h-3.5 text-indigo-400" />
-                          Pedersen Commitment (C)
+                          <span>1. Locked Score Vault</span>
+                          <span className="text-[10px] text-indigo-400/80 font-normal font-mono">(Pedersen Commitment)</span>
                         </span>
                         <button
                           onClick={() => copyToClipboard(currentProof.commitment_hex, 'comm')}
@@ -285,17 +286,18 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                       <p className="text-[11px] font-mono text-indigo-300 break-all bg-gray-900/90 p-2 rounded-lg border border-gray-800">
                         {currentProof.commitment_hex}
                       </p>
-                      <p className="text-[10px] text-gray-500">
-                        Formula: C = (g^s · h^r) mod p. Encapsulates private score without disclosing value.
+                      <p className="text-[10px] text-gray-400">
+                        Locks the private risk score inside a tamper-proof digital safe so it can be verified without opening it.
                       </p>
                     </div>
 
-                    {/* Announcement & Challenge */}
+                    {/* 2. Anti-Cheat Challenge (Fiat-Shamir) */}
                     <div className="p-3.5 rounded-xl bg-gray-950/60 border border-gray-800 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
                           <Fingerprint className="w-3.5 h-3.5 text-blue-400" />
-                          Fiat-Shamir Challenge (e)
+                          <span>2. Anti-Cheat Challenge</span>
+                          <span className="text-[10px] text-blue-400/80 font-normal font-mono">(Fiat-Shamir Challenge)</span>
                         </span>
                         <button
                           onClick={() => copyToClipboard(currentProof.challenge_hex, 'chall')}
@@ -308,16 +310,17 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                       <p className="text-[11px] font-mono text-blue-300 break-all bg-gray-900/90 p-2 rounded-lg border border-gray-800">
                         {currentProof.challenge_hex}
                       </p>
-                      <p className="text-[10px] text-gray-500">
-                        e = SHA256(g || h || C || A || H_narrative || tx_id || claim). Non-interactive beacon.
+                      <p className="text-[10px] text-gray-400">
+                        An automated mathematical riddle that stops anyone from inventing fake or guessed numbers.
                       </p>
                     </div>
 
-                    {/* Response Vector */}
+                    {/* 3. Zero-Knowledge Proof Key (Response Vector) */}
                     <div className="p-3.5 rounded-xl bg-gray-950/60 border border-gray-800 space-y-2">
-                      <span className="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-purple-400" />
-                        Response Vector (z1, z2)
+                        <span>3. Zero-Knowledge Proof Key</span>
+                        <span className="text-[10px] text-purple-400/80 font-normal font-mono">(Response Vector)</span>
                       </span>
                       <div className="space-y-1">
                         <div className="text-[10px] font-mono text-purple-300 bg-gray-900/90 p-1.5 rounded border border-gray-800 truncate">
@@ -327,24 +330,25 @@ export default function ZkProofModal({ isOpen, onClose, initialProof = null, exp
                           z2: {currentProof.response?.z2_hex?.slice(0, 32)}...
                         </div>
                       </div>
-                      <p className="text-[10px] text-gray-500">
-                        Blind responses proving knowledge of s and r without revealing either secret.
+                      <p className="text-[10px] text-gray-400">
+                        The secret-free mathematical keys that unlock verification without revealing the private risk score.
                       </p>
                     </div>
 
-                    {/* Narrative Hash Binding */}
+                    {/* 4. Explanation Tamper Seal (Locked Narrative Hash) */}
                     <div className="p-3.5 rounded-xl bg-gray-950/60 border border-gray-800 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
                           <FileCheck2 className="w-3.5 h-3.5 text-emerald-400" />
-                          Locked Narrative Hash H(explanation)
+                          <span>4. Explanation Tamper Seal</span>
+                          <span className="text-[10px] text-emerald-400/80 font-normal font-mono">(Locked Narrative Hash)</span>
                         </span>
                       </div>
                       <p className="text-[11px] font-mono text-emerald-300 break-all bg-gray-900/90 p-2 rounded-lg border border-gray-800">
                         {currentProof.narrative_hash}
                       </p>
-                      <p className="text-[10px] text-gray-500">
-                        Guarantees the decision is strictly consistent with this exact narrative justification.
+                      <p className="text-[10px] text-gray-400">
+                        A digital wax seal guaranteeing not a single word in the explanation was altered after the decision.
                       </p>
                     </div>
                   </div>
