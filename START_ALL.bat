@@ -20,6 +20,10 @@ ping 127.0.0.1 -n 2 >nul
 start "" "http://localhost:3000/admin"
 ping 127.0.0.1 -n 2 >nul
 start "" "http://localhost:3000/banker"
+ping 127.0.0.1 -n 2 >nul
+start "" "http://localhost:3000/dashboard"
+ping 127.0.0.1 -n 2 >nul
+start "" "http://localhost:3000/batch"
 
 echo.
 echo Done! Two terminal windows are running the servers.

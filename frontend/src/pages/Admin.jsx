@@ -18,6 +18,11 @@ import PipelineStep from '../components/PipelineStep.jsx'
 import ShapChart from '../components/ShapChart.jsx'
 import LimeChart from '../components/LimeChart.jsx'
 import AiExplanationCard from '../components/AiExplanationCard.jsx'
+import {
+  formatCategoryLabel,
+  getTransactionHour,
+  isForeignTransaction
+} from '../utils/analytics.js'
 
 const WS_URL = window.location.protocol === 'https:' ? `wss://${window.location.host}/ws` : `ws://${window.location.hostname}:8000/ws`
 
@@ -59,6 +64,147 @@ function getStepStatus(stepIndex, txState) {
   if (stepDoneMap[stepIndex].some((e) => doneEvents.includes(e))) return 'done'
   if (activeMap[stepIndex].some((e) => doneEvents.includes(e) || ev === e)) return 'active'
   return 'pending'
+}
+
+const FEATURE_LABELS = {
+  amount: 'Amount',
+  hour_of_day: 'Time of Day',
+  day_of_week: 'Day of Week',
+  is_weekend: 'Weekend',
+  is_foreign: 'Foreign Location',
+  category_encoded: 'Category',
+  merchant_risk_score: 'Merchant Risk',
+  amount_log: 'Amount Scale',
+}
+
+function formatFeatureLabel(name) {
+  if (!name) return 'Unknown'
+  return FEATURE_LABELS[name] || formatCategoryLabel(name)
+}
+
+function TxMiniDashboard({ tx, result, shap }) {
+  const probPct = Math.max(0, Math.min(100, (result?.fraud_probability ?? 0) * 100))
+  const cutoff = result?.effective_threshold ?? result?.moving_target?.effective_threshold ?? 0.5
+  const cutoffPct = Math.max(0, Math.min(100, cutoff * 100))
+  const isFraud = Boolean(result?.is_fraud)
+  const diffPct = Math.abs(cutoffPct - probPct)
+  const riskTier = isFraud || probPct >= cutoffPct
+    ? { label: 'High Risk', badge: 'bg-red-500/20 text-red-300 border-red-500/40', bar: 'bg-gradient-to-r from-red-600 to-rose-400', text: 'text-red-400' }
+    : probPct >= 25
+      ? { label: 'Watch', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', bar: 'bg-gradient-to-r from-amber-500 to-yellow-400', text: 'text-amber-300' }
+      : { label: 'Low Risk', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', bar: 'bg-gradient-to-r from-emerald-500 to-teal-400', text: 'text-emerald-400' }
+
+  const topDriver = shap.reduce((best, cur) => {
+    if (!best) return cur
+    return Math.abs(cur.value) > Math.abs(best.value) ? cur : best
+  }, null)
+
+  const isForeign = isForeignTransaction(tx)
+  const hour = getTransactionHour(tx)
+  const isStrict = Boolean(result?.moving_target?.probing_attack_active)
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+      {/* 1. Risk Score */}
+      <div className="bg-gray-900/70 border border-gray-700/80 rounded-xl p-3 space-y-2">
+        <div className="flex items-center justify-between gap-1 text-[11px]">
+          <span className="text-gray-400 font-semibold uppercase">Risk Score</span>
+          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${riskTier.badge}`}>
+            {riskTier.label}
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className={`text-xl font-black font-mono leading-none ${riskTier.text}`}>
+            {probPct.toFixed(1)}%
+          </span>
+          <span className="text-[10px] text-gray-400 font-medium">
+            {probPct >= cutoffPct ? `${diffPct.toFixed(1)}% over limit` : `${diffPct.toFixed(1)}% safety margin`}
+          </span>
+        </div>
+        <div className="relative h-2 bg-gradient-to-r from-emerald-950/80 via-amber-950/60 to-red-950/80 rounded-full overflow-visible border border-gray-800">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${riskTier.bar}`}
+            style={{ width: `${Math.max(probPct, 3)}%` }}
+          />
+          <div
+            className="absolute -top-1 w-1 h-4 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.8)]"
+            style={{ left: `calc(${cutoffPct}% - 2px)` }}
+            title={`Alert limit: ${cutoffPct.toFixed(1)}%`}
+          />
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-gray-500">
+          <span>0%</span>
+          <span className="text-amber-300/90 font-medium">Limit {cutoffPct.toFixed(0)}%</span>
+          <span>100%</span>
+        </div>
+      </div>
+
+      {/* 2. Main Factor */}
+      <div className="bg-gray-900/70 border border-gray-700/80 rounded-xl p-3 space-y-1">
+        <div className="text-[11px] text-gray-400 font-semibold uppercase">Main Factor</div>
+        {topDriver ? (
+          <>
+            <div className="text-xs font-bold text-white truncate" title={topDriver.name}>
+              {formatFeatureLabel(topDriver.name)}
+            </div>
+            <div className={`text-[11px] font-medium ${topDriver.value >= 0 ? 'text-red-400' : 'text-blue-400'}`}>
+              {topDriver.value >= 0 ? 'Increases risk' : 'Lowers risk'}
+            </div>
+          </>
+        ) : (
+          <div className="text-xs text-gray-500">No data</div>
+        )}
+      </div>
+
+      {/* 3. Details */}
+      <div className="bg-gray-900/70 border border-gray-700/80 rounded-xl p-3 space-y-1">
+        <div className="text-[11px] text-gray-400 font-semibold uppercase">Details</div>
+        <div className="text-xs font-bold text-white truncate">
+          {formatCategoryLabel(tx.category)} · {formatINR(tx.amount)}
+        </div>
+        <div className="text-[11px] text-gray-400 truncate">
+          {isForeign ? 'Foreign' : 'Local'} · {String(hour).padStart(2, '0')}:00
+        </div>
+      </div>
+
+      {/* 4. Objectives Status */}
+      <div className="bg-gray-900/70 border border-gray-700/80 rounded-xl p-3 space-y-1.5">
+        <div className="text-[11px] text-gray-400 font-semibold uppercase">Objectives</div>
+        <div className="space-y-1 text-[10px]">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-gray-400">1. Canary Watermark</span>
+            <span className="font-mono font-semibold text-cyan-300 truncate">
+              {result?.watermark_id || 'Active'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-gray-400">2. Zero-Knowledge</span>
+            <span className="font-semibold text-indigo-300">
+              {result?.zk_proof ? 'Verified' : 'Ready'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-gray-400">3. Moving-Target</span>
+            <span className="font-semibold text-amber-300">
+              {cutoffPct.toFixed(1)}% cutoff
+            </span>
+          </div>
+        </div>
+        <div className="pt-1 border-t border-gray-800 flex items-center justify-between text-[10px]">
+          <span className="text-gray-400 font-semibold">Target</span>
+          <span
+            className={`px-1.5 py-0.5 rounded font-bold border ${
+              isStrict
+                ? 'bg-red-950/70 text-red-300 border-red-500/30'
+                : 'bg-emerald-950/70 text-emerald-300 border-emerald-500/30'
+            }`}
+          >
+            {isStrict ? 'Strict' : 'Normal'}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function TxCard({ txState }) {
@@ -155,7 +301,7 @@ function TxCard({ txState }) {
           <div className="border border-gray-700 rounded-xl p-3 bg-gray-900/40 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-300 font-bold uppercase tracking-wide">
-                Model Explainability
+                SHAP & LIME
               </span>
               <div className="flex gap-1 bg-gray-900 p-0.5 rounded-lg border border-gray-700 text-xs">
                 <button
@@ -189,15 +335,17 @@ function TxCard({ txState }) {
           {result.llm_explanation && (
             <AiExplanationCard
               explanation={result.llm_explanation}
-              shapValues={shap}
-              limeValues={limeRules}
               provider={result.llm_provider}
               model={result.llm_model}
               watermarkId={result.watermark_id}
               zkProof={result.zk_proof}
               movingTarget={result.moving_target}
+              tx={tx}
+              simple
             />
           )}
+
+          <TxMiniDashboard tx={tx} result={result} shap={shap} />
         </div>
       )}
     </div>
@@ -227,8 +375,8 @@ export default function Admin() {
     })
   }, [])
 
-  // Load existing transactions on mount
-  useEffect(() => {
+  // Load existing transactions on mount and after batch runs
+  const loadTransactions = useCallback(() => {
     fetch('/api/transactions')
       .then((r) => r.json())
       .then((data) => {
@@ -249,8 +397,13 @@ export default function Admin() {
           const res = item.result || (item.is_fraud !== null && item.is_fraud !== undefined ? {
             is_fraud: Boolean(item.is_fraud),
             fraud_probability: typeof item.fraud_probability === 'number' ? item.fraud_probability : 0.0,
+            effective_threshold: item.effective_threshold ?? item.moving_target?.effective_threshold,
             shap_values: item.shap_json || item.shap_values || {},
+            lime_values: item.lime_json || item.lime_values || {},
             llm_explanation: item.llm_explanation || '',
+            watermark_id: item.watermark_id,
+            zk_proof: item.zk_proof,
+            moving_target: item.moving_target,
           } : null)
           newMap.set(txId, {
             tx: item,
@@ -265,6 +418,10 @@ export default function Admin() {
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    loadTransactions()
+  }, [loadTransactions])
+
   // WebSocket connection with reconnect
   useEffect(() => {
     function connect() {
@@ -275,6 +432,15 @@ export default function Admin() {
         try {
           const msg = JSON.parse(e.data)
           const { event, tx_id, data } = msg
+          if (event === 'transactions_cleared') {
+            setTxMap(new Map())
+            setTxOrder([])
+            return
+          }
+          if (event === 'batch_completed') {
+            loadTransactions()
+            return
+          }
           if (!tx_id) return
 
           if (event === 'tx_submitted') {
@@ -323,7 +489,7 @@ export default function Admin() {
       clearTimeout(reconnectRef.current)
       wsRef.current?.close()
     }
-  }, [updateTx, ensureOrder])
+  }, [updateTx, ensureOrder, loadTransactions])
 
   const txList = txOrder.map((id) => [id, txMap.get(id)]).filter(([, v]) => v)
 

@@ -6,7 +6,9 @@ import json
 import logging
 import math
 import os
-from typing import Callable, Optional, Tuple
+import uuid
+from datetime import datetime, timezone
+from typing import Callable, Dict, List, Optional, Tuple
 
 import httpx
 import joblib
@@ -83,6 +85,12 @@ class FraudPipeline:
         self._explainer = None
         self._lime_explainer = None
 
+    def reload_model(self):
+        """Clear cached model and SHAP explainer so the next inference loads updated weights."""
+        self._model = None
+        self._explainer = None
+        return self._load_model()
+
     def _load_model(self):
         if self._model is None:
             if not os.path.exists(MODEL_PATH):
@@ -125,9 +133,9 @@ class FraudPipeline:
         day_of_week = int(tx.get("day_of_week", 0))
         is_weekend = int(tx.get("is_weekend", 0))
 
-        # is_foreign: location != 'US'
-        country = tx.get("country", tx.get("location", "US"))
-        is_foreign = 0 if str(country).upper() == "US" else 1
+        # is_foreign: location != 'IN'
+        country = tx.get("country", tx.get("location", "IN"))
+        is_foreign = 0 if str(country).upper() == "IN" else 1
 
         # category encoding
         category = str(tx.get("category", "")).lower()
@@ -154,11 +162,11 @@ class FraudPipeline:
     # ------------------------------------------------------------------ #
     # Inference + SHAP + LIME
     # ------------------------------------------------------------------ #
-    def run_inference(self, features: dict) -> dict:
-        """Run the RF model and compute both SHAP and LIME top-5 importances."""
+    def run_inference(self, features: dict, include_lime: bool = True) -> dict:
+        """Run the XGBoost model and compute SHAP and optional LIME top-5 importances."""
         model = self._load_model()
         explainer = self._load_explainer()
-        lime_explainer = self._load_lime_explainer()
+        lime_explainer = self._load_lime_explainer() if include_lime else None
 
         feature_vector = np.array([[features[f] for f in FEATURE_NAMES]])
         proba = model.predict_proba(feature_vector)[0]
@@ -182,17 +190,18 @@ class FraudPipeline:
 
         # 2. LIME explanation for class 1 (fraud)
         lime_dict = {}
-        try:
-            lime_exp = lime_explainer.explain_instance(
-                feature_vector[0],
-                model.predict_proba,
-                num_features=5,
-                labels=(1,),
-            )
-            lime_list = lime_exp.as_list(label=1)
-            lime_dict = {cond: float(weight) for cond, weight in lime_list}
-        except Exception as exc:
-            logger.warning("LIME explanation error: %s", exc)
+        if include_lime and lime_explainer is not None:
+            try:
+                lime_exp = lime_explainer.explain_instance(
+                    feature_vector[0],
+                    model.predict_proba,
+                    num_features=5,
+                    labels=(1,),
+                )
+                lime_list = lime_exp.as_list(label=1)
+                lime_dict = {cond: float(weight) for cond, weight in lime_list}
+            except Exception as exc:
+                logger.warning("LIME explanation error: %s", exc)
 
         return {
             "is_fraud": is_fraud,
@@ -217,7 +226,7 @@ class FraudPipeline:
         amount = float(tx.get("amount", 0.0))
         hour = int(tx.get("hour_of_day", 12))
         city = tx.get("city") or tx.get("location") or "Domestic"
-        country = tx.get("country") or "US"
+        country = tx.get("country") or "IN"
         is_foreign = bool(features.get("is_foreign", 0))
 
         # 1. Temporal Window Analysis
@@ -434,7 +443,261 @@ class FraudPipeline:
                 await broadcast_fn("error", tx_id, {"error": str(exc)})
             except Exception:
                 pass
-                pass
+
+    # ------------------------------------------------------------------ #
+    # Batch analysis
+    # ------------------------------------------------------------------ #
+    def normalize_batch_transaction(self, raw: dict, row_index: int = 0) -> dict:
+        """Normalize a raw transaction dict from JSON or CSV into pipeline-ready fields."""
+        tx = dict(raw or {})
+        tx_id = str(tx.get("id") or "").strip() or str(uuid.uuid4())
+        timestamp = str(tx.get("timestamp") or "").strip() or datetime.now(timezone.utc).isoformat()
+
+        try:
+            amount = max(0.0, float(tx.get("amount", 0.0)))
+        except (TypeError, ValueError):
+            amount = 0.0
+
+        try:
+            hour_of_day = int(float(tx.get("hour_of_day", tx.get("hour", 12))))
+            hour_of_day = max(0, min(23, hour_of_day))
+        except (TypeError, ValueError):
+            hour_of_day = 12
+
+        try:
+            day_of_week = int(float(tx.get("day_of_week", 0)))
+            day_of_week = max(0, min(6, day_of_week))
+        except (TypeError, ValueError):
+            day_of_week = 0
+
+        raw_weekend = tx.get("is_weekend")
+        if raw_weekend in (None, ""):
+            is_weekend = 1 if day_of_week in (5, 6) else 0
+        else:
+            try:
+                is_weekend = 1 if int(float(raw_weekend)) else 0
+            except (TypeError, ValueError):
+                is_weekend = 1 if str(raw_weekend).strip().lower() in ("true", "yes", "1") else 0
+
+        country = str(tx.get("country") or tx.get("location") or "IN").strip().upper() or "IN"
+        location = str(tx.get("location") or country).strip() or country
+        city = str(tx.get("city") or location).strip() or location
+        merchant = str(tx.get("merchant") or f"Merchant #{row_index + 1}").strip()
+        category = str(tx.get("category") or "online_retail").strip().lower().replace(" ", "_")
+        card_last4 = str(tx.get("card_last4") or tx.get("card") or "0000").strip()[-4:].zfill(4)
+        user_id = str(tx.get("user_id") or f"batch_user_{(row_index % 10) + 1:03d}").strip()
+
+        return {
+            **tx,
+            "id": tx_id,
+            "timestamp": timestamp,
+            "amount": amount,
+            "merchant": merchant,
+            "category": category,
+            "card_last4": card_last4,
+            "location": location,
+            "city": city,
+            "country": country,
+            "user_id": user_id,
+            "hour_of_day": hour_of_day,
+            "day_of_week": day_of_week,
+            "is_weekend": is_weekend,
+        }
+
+    def analyze_batch(self, raw_transactions: List[dict], include_lime: bool = True) -> dict:
+        """
+        Run XGBoost + SHAP + optional LIME + Moving-Target + Contextual Explanation
+        + Watermark + ZK Proof across a batch of transactions and aggregate summary stats.
+        """
+        batch_id = f"batch-{uuid.uuid4().hex[:10]}"
+        items = []
+
+        total_amount = 0.0
+        fraud_amount = 0.0
+        safe_amount = 0.0
+        fraud_count = 0
+        safe_count = 0
+        prob_sum = 0.0
+
+        risk_bands = {"low": 0, "moderate": 0, "high": 0}
+        category_stats: Dict[str, dict] = {}
+        shap_totals: Dict[str, Dict[str, float]] = {}
+
+        for idx, raw in enumerate(raw_transactions):
+            tx = self.normalize_batch_transaction(raw, idx)
+            tx_id = tx["id"]
+            features = self.engineer_features(tx)
+            inference = self.run_inference(features, include_lime=include_lime)
+
+            mt_decision = moving_target_engine.evaluate(
+                tx_id=tx_id,
+                fraud_probability=inference["fraud_probability"],
+                merchant=tx["merchant"],
+                user_id=tx["user_id"],
+                amount=tx["amount"],
+            )
+            is_fraud = bool(mt_decision["is_fraud"])
+            prob = float(inference["fraud_probability"])
+            effective_threshold = float(mt_decision["effective_threshold"])
+
+            explanation = self.generate_contextual_explanation(
+                tx=tx,
+                features=features,
+                shap_values=inference["shap_values"],
+                lime_values=inference.get("lime_values", {}),
+                is_fraud=is_fraud,
+                probability=prob,
+            )
+
+            wm_res = watermark_engine.embed_watermark(
+                text=explanation,
+                tx_id=tx_id,
+                analyst_id="batch_analyzer",
+                provider="contextual",
+                model="domain-rules-v2",
+            )
+            watermarked_explanation = wm_res["watermarked_text"]
+            watermark_id = wm_res["canary_id"]
+            watermark_meta = wm_res["watermark_meta"]
+
+            zk_proof = zk_engine.generate_compliance_proof(
+                tx_id=tx_id,
+                fraud_probability=prob,
+                is_fraud=is_fraud,
+                explanation_text=watermarked_explanation,
+                policy_threshold=effective_threshold,
+                merchant=tx["merchant"],
+                user_id=tx["user_id"],
+            )
+
+            result = {
+                "is_fraud": is_fraud,
+                "fraud_probability": prob,
+                "effective_threshold": effective_threshold,
+                "shap_values": inference["shap_values"],
+                "lime_values": inference.get("lime_values", {}),
+                "llm_explanation": watermarked_explanation,
+                "llm_provider": "contextual",
+                "llm_model": "domain-rules-v2",
+                "watermark_id": watermark_id,
+                "watermark_meta": watermark_meta,
+                "zk_proof": zk_proof,
+                "moving_target": mt_decision,
+            }
+
+            items.append({
+                "row_index": idx,
+                "tx": tx,
+                "features": features,
+                "result": result,
+            })
+
+            amount = tx["amount"]
+            total_amount += amount
+            prob_sum += prob
+            if is_fraud:
+                fraud_count += 1
+                fraud_amount += amount
+            else:
+                safe_count += 1
+                safe_amount += amount
+
+            prob_pct = prob * 100.0
+            if prob_pct < 30.0:
+                risk_bands["low"] += 1
+            elif prob_pct < 70.0:
+                risk_bands["moderate"] += 1
+            else:
+                risk_bands["high"] += 1
+
+            cat = tx["category"]
+            if cat not in category_stats:
+                category_stats[cat] = {
+                    "category": cat,
+                    "count": 0,
+                    "fraud_count": 0,
+                    "total_amount": 0.0,
+                    "fraud_amount": 0.0,
+                }
+            category_stats[cat]["count"] += 1
+            category_stats[cat]["total_amount"] += amount
+            if is_fraud:
+                category_stats[cat]["fraud_count"] += 1
+                category_stats[cat]["fraud_amount"] += amount
+
+            for fname, sval in inference["shap_values"].items():
+                entry = shap_totals.setdefault(fname, {"abs_sum": 0.0, "signed_sum": 0.0, "count": 0})
+                entry["abs_sum"] += abs(float(sval))
+                entry["signed_sum"] += float(sval)
+                entry["count"] += 1
+
+        total_count = len(items)
+        category_breakdown = sorted(
+            [
+                {
+                    **c,
+                    "share_pct": round((c["count"] / total_count) * 100.0, 2) if total_count else 0.0,
+                    "fraud_rate_pct": round((c["fraud_count"] / c["count"]) * 100.0, 2) if c["count"] else 0.0,
+                }
+                for c in category_stats.values()
+            ],
+            key=lambda x: (-x["fraud_count"], -x["count"]),
+        )
+
+        top_risk_factors = sorted(
+            [
+                {
+                    "feature": fname,
+                    "avg_abs_impact": round(vals["abs_sum"] / total_count, 4) if total_count else 0.0,
+                    "avg_signed_impact": round(vals["signed_sum"] / total_count, 4) if total_count else 0.0,
+                    "occurrences": vals["count"],
+                }
+                for fname, vals in shap_totals.items()
+            ],
+            key=lambda x: -x["avg_abs_impact"],
+        )[:5]
+
+        summary = {
+            "batch_id": batch_id,
+            "total_count": total_count,
+            "fraud_count": fraud_count,
+            "safe_count": safe_count,
+            "fraud_rate_pct": round((fraud_count / total_count) * 100.0, 2) if total_count else 0.0,
+            "safe_rate_pct": round((safe_count / total_count) * 100.0, 2) if total_count else 0.0,
+            "total_amount": round(total_amount, 2),
+            "fraud_amount": round(fraud_amount, 2),
+            "safe_amount": round(safe_amount, 2),
+            "amount_at_risk_pct": round((fraud_amount / total_amount) * 100.0, 2) if total_amount > 0 else 0.0,
+            "avg_fraud_probability_pct": round((prob_sum / total_count) * 100.0, 2) if total_count else 0.0,
+            "risk_bands": [
+                {
+                    "key": "low",
+                    "label": "Low Risk (0% - 30%)",
+                    "count": risk_bands["low"],
+                    "pct": round((risk_bands["low"] / total_count) * 100.0, 2) if total_count else 0.0,
+                },
+                {
+                    "key": "moderate",
+                    "label": "Moderate Risk (30% - 70%)",
+                    "count": risk_bands["moderate"],
+                    "pct": round((risk_bands["moderate"] / total_count) * 100.0, 2) if total_count else 0.0,
+                },
+                {
+                    "key": "high",
+                    "label": "Critical Risk (70% - 100%)",
+                    "count": risk_bands["high"],
+                    "pct": round((risk_bands["high"] / total_count) * 100.0, 2) if total_count else 0.0,
+                },
+            ],
+            "category_breakdown": category_breakdown,
+            "top_risk_factors": top_risk_factors,
+        }
+
+        return {
+            "batch_id": batch_id,
+            "summary": summary,
+            "items": items,
+        }
 
 
 # Singleton

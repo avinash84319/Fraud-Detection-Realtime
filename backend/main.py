@@ -2,6 +2,8 @@
 FastAPI main application for the real-time fraud detection system.
 """
 import asyncio
+import csv
+import io
 import json
 import logging
 import os
@@ -9,7 +11,7 @@ import sys
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -19,7 +21,10 @@ from llm_engine import llm_engine
 from watermark import watermark_engine
 from zk_engine import zk_engine
 from moving_target import moving_target_engine
-from pipeline import pipeline
+from counterfactual import counterfactual_engine
+from feedback_engine import retrain_with_feedback
+from evaluate_novelty import REPORT_PATH, run_novelty_benchmark
+from pipeline import pipeline, FEATURE_NAMES
 from sample_transactions import SAMPLE_TRANSACTIONS
 
 # Load environment variables
@@ -158,6 +163,30 @@ class WatermarkInspectRequest(BaseModel):
 class WatermarkSimulateRequest(BaseModel):
     text: str
     attack_type: Optional[str] = "copy_paste"
+
+
+class BatchTransactionRequest(BaseModel):
+    transactions: List[dict]
+    persist: bool = True
+    include_lime: bool = True
+
+
+class CounterfactualAnalyzeRequest(BaseModel):
+    tx_id: Optional[str] = None
+    tx: Optional[dict] = None
+    threshold: Optional[float] = None
+
+
+class CounterfactualSimulateRequest(BaseModel):
+    tx_id: Optional[str] = None
+    tx: Optional[dict] = None
+    overrides: dict = {}
+    threshold: Optional[float] = None
+
+
+class AnalystFeedbackRequest(BaseModel):
+    actual_fraud: bool
+    notes: Optional[str] = ""
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +338,204 @@ async def reset_moving_target_tenant(body: SimulateProbeRequest):
         logger.error("Failed to reset tenant moving target state: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
+
+# ---------------------------------------------------------------------------
+# Counterfactual "What-If" Recourse & Fairness Auditing Endpoints (Objective 4)
+# ---------------------------------------------------------------------------
+
+async def _resolve_tx_and_features(tx_id: Optional[str], tx: Optional[dict], threshold: Optional[float]):
+    """Resolve a transaction dict, its engineered features, and effective threshold."""
+    record = None
+    if tx_id:
+        record = await database.get_transaction_with_result(tx_id)
+        if not record and not tx:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+
+    tx_obj = tx or record
+    if not tx_obj:
+        raise HTTPException(status_code=400, detail="Provide either tx_id or tx payload")
+
+    features = (
+        record.get("feature_json")
+        if record and isinstance(record.get("feature_json"), dict)
+        else pipeline.engineer_features(tx_obj)
+    )
+    eff_threshold = threshold
+    if eff_threshold is None and record and isinstance(record.get("result"), dict):
+        eff_threshold = record["result"].get("effective_threshold")
+    if eff_threshold is None:
+        eff_threshold = 0.50
+
+    return tx_obj, features, float(eff_threshold)
+
+
+@app.post("/api/counterfactual/analyze")
+async def analyze_counterfactual(body: CounterfactualAnalyzeRequest):
+    """Compute minimal counterfactual recourse fixes for a transaction."""
+    try:
+        tx_obj, features, eff_threshold = await _resolve_tx_and_features(
+            body.tx_id, body.tx, body.threshold
+        )
+        model = pipeline._load_model()
+        analysis = await asyncio.to_thread(
+            counterfactual_engine.find_counterfactuals,
+            tx_obj,
+            features,
+            model,
+            FEATURE_NAMES,
+            eff_threshold,
+        )
+        return {
+            "tx": tx_obj,
+            "base_features": features,
+            **analysis,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Counterfactual analysis error: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/counterfactual/simulate")
+async def simulate_counterfactual(body: CounterfactualSimulateRequest):
+    """Simulate a live What-If feature override and return updated score & SHAP."""
+    try:
+        tx_obj, features, eff_threshold = await _resolve_tx_and_features(
+            body.tx_id, body.tx, body.threshold
+        )
+        model = pipeline._load_model()
+        explainer = pipeline._load_explainer()
+        sim = await asyncio.to_thread(
+            counterfactual_engine.simulate_what_if,
+            features,
+            body.overrides or {},
+            model,
+            explainer,
+            FEATURE_NAMES,
+            eff_threshold,
+        )
+        return sim
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Counterfactual simulation error: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/fairness/audit")
+async def get_fairness_audit():
+    """Run live portfolio + controlled parity fairness audit across model decisions."""
+    try:
+        txs = await database.get_all_transactions()
+        model = pipeline._load_model()
+        return await asyncio.to_thread(
+            counterfactual_engine.audit_fairness,
+            txs,
+            pipeline.engineer_features,
+            model,
+            FEATURE_NAMES,
+            0.50,
+        )
+    except Exception as exc:
+        logger.error("Fairness audit error: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Human-in-the-Loop Analyst Feedback & Model Retraining Endpoints (Objective 5)
+# ---------------------------------------------------------------------------
+
+@app.post("/api/transaction/{tx_id}/feedback")
+async def submit_analyst_feedback(tx_id: str, body: AnalystFeedbackRequest):
+    """Record analyst ground-truth feedback (Confirmed Fraud vs False Positive) for a transaction."""
+    try:
+        tx_record = await database.get_transaction_with_result(tx_id)
+        if not tx_record or not tx_record.get("result"):
+            raise HTTPException(status_code=404, detail="Scored transaction not found")
+
+        predicted_fraud = bool(tx_record["result"].get("is_fraud"))
+        fb = await database.save_analyst_feedback(
+            tx_id=tx_id,
+            predicted_fraud=predicted_fraud,
+            actual_fraud=body.actual_fraud,
+            notes=body.notes or "",
+        )
+        metrics = await database.get_feedback_metrics()
+        await manager.broadcast({
+            "event": "feedback_updated",
+            "tx_id": tx_id,
+            "data": {"feedback": fb, "metrics": metrics},
+        })
+        return {"status": "saved", "feedback": fb, "metrics": metrics}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to save analyst feedback for %s: %s", tx_id, exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/feedback/metrics")
+async def get_feedback_metrics():
+    """Return live model accuracy, false-positive rate, drift flag, and retraining log."""
+    try:
+        return await database.get_feedback_metrics()
+    except Exception as exc:
+        logger.error("Failed to fetch feedback metrics: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/model/retrain")
+async def retrain_model():
+    """Retrain XGBoost model with accumulated analyst feedback and hot-reload pipeline."""
+    try:
+        feedback_rows = await database.get_all_feedback_with_features()
+        stats = await asyncio.to_thread(
+            retrain_with_feedback,
+            feedback_rows,
+            pipeline.engineer_features,
+        )
+        pipeline.reload_model()
+        run_record = await database.save_retraining_run(
+            feedback_samples=stats["feedback_samples"],
+            total_samples=stats["total_samples"],
+            accuracy=stats["accuracy"],
+            precision_score=stats["precision_score"],
+            recall_score=stats["recall_score"],
+        )
+        metrics = await database.get_feedback_metrics()
+        await manager.broadcast({
+            "event": "model_retrained",
+            "data": {"run": run_record, "metrics": metrics},
+        })
+        return {"status": "retrained", "run": run_record, "metrics": metrics}
+    except Exception as exc:
+        logger.error("Model retraining failed: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/novelty/benchmark")
+async def get_novelty_benchmark():
+    """Return latest novelty evaluation & ablation report (computing if missing)."""
+    try:
+        if os.path.exists(REPORT_PATH):
+            with open(REPORT_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return await asyncio.to_thread(run_novelty_benchmark, True)
+    except Exception as exc:
+        logger.error("Failed to fetch novelty benchmark: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/novelty/run")
+async def run_novelty_benchmark_endpoint():
+    """Execute the full Objectives 1-5 experimental evaluation suite."""
+    try:
+        return await asyncio.to_thread(run_novelty_benchmark, True)
+    except Exception as exc:
+        logger.error("Novelty benchmark run failed: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
 @app.get("/api/llm/config")
 async def get_llm_config():
     """Get active LLM provider configuration and available options."""
@@ -368,6 +595,90 @@ async def submit_transaction(tx: dict):
         return {"tx_id": tx.get("id"), "status": "submitted"}
     except Exception as exc:
         logger.error("Failed to submit transaction: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+async def _execute_batch(transactions: List[dict], persist: bool = True, include_lime: bool = True) -> dict:
+    """Validate, score, optionally persist, and broadcast a batch of transactions."""
+    if not transactions:
+        raise HTTPException(status_code=400, detail="Batch must contain at least one transaction")
+    if len(transactions) > 500:
+        raise HTTPException(status_code=400, detail="Batch size exceeds maximum limit of 500 transactions")
+
+    batch_out = await asyncio.to_thread(pipeline.analyze_batch, transactions, include_lime)
+
+    if persist:
+        await database.save_batch_records(batch_out["items"])
+        await manager.broadcast({
+            "event": "batch_completed",
+            "data": {
+                "batch_id": batch_out["batch_id"],
+                "count": batch_out["summary"]["total_count"],
+                "fraud_count": batch_out["summary"]["fraud_count"],
+            },
+        })
+
+    results = [
+        {
+            "row_index": item["row_index"],
+            "tx": item["tx"],
+            "features": item["features"],
+            "result": item["result"],
+        }
+        for item in batch_out["items"]
+    ]
+
+    return {
+        "batch_id": batch_out["batch_id"],
+        "persisted": persist,
+        "summary": batch_out["summary"],
+        "results": results,
+    }
+
+
+@app.post("/api/transactions/batch")
+async def analyze_batch_transactions(body: BatchTransactionRequest):
+    """Run synchronous batch-wise fraud analysis across a list of transactions."""
+    try:
+        return await _execute_batch(
+            transactions=body.transactions,
+            persist=body.persist,
+            include_lime=body.include_lime,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Batch analysis failed: %s", exc, exc_info=True)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/transactions/batch-csv")
+async def analyze_batch_csv(
+    file: UploadFile = File(...),
+    persist: bool = Query(True),
+    include_lime: bool = Query(True),
+):
+    """Parse an uploaded CSV file of transactions and run batch-wise fraud analysis."""
+    try:
+        raw_bytes = await file.read()
+        text = raw_bytes.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+        transactions = [
+            {k.strip(): v.strip() if isinstance(v, str) else v for k, v in row.items() if k is not None}
+            for row in reader
+            if any(str(val or "").strip() for val in row.values())
+        ]
+        if not transactions:
+            raise HTTPException(status_code=400, detail="CSV file contains no valid transaction rows")
+        return await _execute_batch(
+            transactions=transactions,
+            persist=persist,
+            include_lime=include_lime,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("CSV batch analysis failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=str(exc))
 
 

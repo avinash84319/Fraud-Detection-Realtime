@@ -81,7 +81,7 @@ export function detectProfile(tx) {
   const m = (tx.merchant || '').toLowerCase()
   if (fraudMerchants.some((f) => m.includes(f))) return 'fraud'
   if (['gambling', 'luxury', 'financial_services'].includes(tx.category?.toLowerCase())) return 'fraud'
-  if (tx.amount >= 2000 && (tx.country !== 'US' || (tx.hour_of_day !== undefined && (tx.hour_of_day < 6 || tx.hour_of_day >= 22)))) {
+  if (tx.amount >= 2000 && (tx.country !== 'IN' || (tx.hour_of_day !== undefined && (tx.hour_of_day < 6 || tx.hour_of_day >= 22)))) {
     return 'fraud'
   }
   return 'normal'
@@ -94,9 +94,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Starbucks Coffee',
     category: 'food_delivery',
     card_last4: '4521',
-    location: 'NY',
-    city: 'New York',
-    country: 'US',
+    location: 'IN',
+    city: 'Mumbai',
+    country: 'IN',
     user_id: 'user_001',
     hour_of_day: 8,
     day_of_week: 1,
@@ -111,9 +111,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Whole Foods Market',
     category: 'grocery',
     card_last4: '4521',
-    location: 'NY',
-    city: 'New York',
-    country: 'US',
+    location: 'IN',
+    city: 'Mumbai',
+    country: 'IN',
     user_id: 'user_001',
     hour_of_day: 18,
     day_of_week: 1,
@@ -162,9 +162,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Shell Gas Station',
     category: 'gas_station',
     card_last4: '8834',
-    location: 'CA',
-    city: 'Los Angeles',
-    country: 'US',
+    location: 'IN',
+    city: 'Bengaluru',
+    country: 'IN',
     user_id: 'user_002',
     hour_of_day: 17,
     day_of_week: 2,
@@ -179,9 +179,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Amazon.com',
     category: 'online_retail',
     card_last4: '8834',
-    location: 'CA',
-    city: 'Los Angeles',
-    country: 'US',
+    location: 'IN',
+    city: 'Bengaluru',
+    country: 'IN',
     user_id: 'user_002',
     hour_of_day: 14,
     day_of_week: 3,
@@ -213,9 +213,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Netflix Subscription',
     category: 'subscription',
     card_last4: '1923',
-    location: 'IL',
-    city: 'Chicago',
-    country: 'US',
+    location: 'IN',
+    city: 'New Delhi',
+    country: 'IN',
     user_id: 'user_003',
     hour_of_day: 10,
     day_of_week: 4,
@@ -230,9 +230,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Apple Store Fifth Ave',
     category: 'electronics',
     card_last4: '1923',
-    location: 'NY',
-    city: 'New York',
-    country: 'US',
+    location: 'IN',
+    city: 'Mumbai',
+    country: 'IN',
     user_id: 'user_003',
     hour_of_day: 15,
     day_of_week: 4,
@@ -264,9 +264,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Uber Rides',
     category: 'travel',
     card_last4: '7741',
-    location: 'TX',
-    city: 'Austin',
-    country: 'US',
+    location: 'IN',
+    city: 'Hyderabad',
+    country: 'IN',
     user_id: 'user_004',
     hour_of_day: 19,
     day_of_week: 5,
@@ -281,9 +281,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Zara Clothing',
     category: 'clothing',
     card_last4: '7741',
-    location: 'TX',
-    city: 'Austin',
-    country: 'US',
+    location: 'IN',
+    city: 'Hyderabad',
+    country: 'IN',
     user_id: 'user_004',
     hour_of_day: 16,
     day_of_week: 5,
@@ -315,9 +315,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Target Store',
     category: 'retail',
     card_last4: '3312',
-    location: 'FL',
-    city: 'Miami',
-    country: 'US',
+    location: 'IN',
+    city: 'Chennai',
+    country: 'IN',
     user_id: 'user_005',
     hour_of_day: 12,
     day_of_week: 6,
@@ -332,9 +332,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Delta Air Lines',
     category: 'travel',
     card_last4: '3312',
-    location: 'FL',
-    city: 'Miami',
-    country: 'US',
+    location: 'IN',
+    city: 'Chennai',
+    country: 'IN',
     user_id: 'user_005',
     hour_of_day: 11,
     day_of_week: 6,
@@ -366,9 +366,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Spotify AB',
     category: 'subscription',
     card_last4: '9901',
-    location: 'WA',
-    city: 'Seattle',
-    country: 'US',
+    location: 'IN',
+    city: 'Pune',
+    country: 'IN',
     user_id: 'user_006',
     hour_of_day: 9,
     day_of_week: 0,
@@ -383,9 +383,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'Marriott Hotel',
     category: 'hotel',
     card_last4: '9901',
-    location: 'WA',
-    city: 'Seattle',
-    country: 'US',
+    location: 'IN',
+    city: 'Pune',
+    country: 'IN',
     user_id: 'user_006',
     hour_of_day: 15,
     day_of_week: 0,
@@ -400,9 +400,9 @@ export const STATIC_SAMPLE_TRANSACTIONS = [
     merchant: 'CVS Pharmacy',
     category: 'pharmacy',
     card_last4: '5567',
-    location: 'MA',
-    city: 'Boston',
-    country: 'US',
+    location: 'IN',
+    city: 'Kolkata',
+    country: 'IN',
     user_id: 'user_007',
     hour_of_day: 11,
     day_of_week: 4,
@@ -684,11 +684,13 @@ function ReceiptModal({ tx, onClose }) {
         {res?.llm_explanation && (
           <AiExplanationCard
             explanation={res.llm_explanation}
-            shapValues={res.shap_values || res.shap_json}
-            limeValues={res.lime_values || res.lime_json}
+            provider={res.llm_provider}
+            model={res.llm_model}
             watermarkId={res.watermark_id}
             zkProof={res.zk_proof}
             movingTarget={res.moving_target}
+            tx={tx}
+            simple
           />
         )}
 
@@ -802,6 +804,9 @@ export default function Transactor() {
             setToast(`${isF ? '🚨 Urgent Security Alert' : '✅ Clearance Notice'}: ${data.tx?.merchant || 'Cardholder Alert'}`)
           } else if (event === 'transactions_cleared') {
             setHistoryList([])
+            setSelectedTxForReceipt(null)
+          } else if (event === 'batch_completed') {
+            loadHistory()
           }
         } catch {}
       }
@@ -817,7 +822,7 @@ export default function Transactor() {
       clearTimeout(reconnectRef.current)
       wsRef.current?.close()
     }
-  }, [])
+  }, [loadHistory])
 
   // 4. Send transaction handler
   async function handleDispatch(rawTx) {
@@ -885,6 +890,11 @@ export default function Transactor() {
       setToast('Failed to clear database history')
     }
   }
+
+  const activeReceiptTx = useMemo(() => {
+    if (!selectedTxForReceipt) return null
+    return historyList.find((item) => item.id === selectedTxForReceipt.id) || selectedTxForReceipt
+  }, [historyList, selectedTxForReceipt])
 
   // Filtered Scenario Catalog
   const filteredScenarios = useMemo(() => {
@@ -1338,7 +1348,7 @@ export default function Transactor() {
       />
 
       <ReceiptModal
-        tx={selectedTxForReceipt}
+        tx={activeReceiptTx}
         onClose={() => setSelectedTxForReceipt(null)}
       />
 

@@ -16,7 +16,8 @@ import {
   BarChart3,
   Sliders,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Scale
 } from 'lucide-react';
 import ShapChart from './ShapChart.jsx';
 import LimeChart from './LimeChart.jsx';
@@ -195,6 +196,8 @@ export default function AiExplanationCard({
   onOpenWatermark = null,
   onOpenZk = null,
   onOpenMovingTarget = null,
+  tx = null,
+  simple = false,
 }) {
   const [activePerspective, setActivePerspective] = useState('all'); // 'llm' | 'shap' | 'lime' | 'all'
 
@@ -202,6 +205,124 @@ export default function AiExplanationCard({
   if (!parsed) return null;
 
   const isFraud = parsed.isFraud;
+
+  if (simple) {
+    return (
+      <div className="bg-gray-900/60 border border-gray-700 rounded-xl p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BrainCircuit className={`w-4 h-4 ${isFraud ? 'text-red-400' : 'text-emerald-400'}`} />
+            <span className="text-xs font-bold uppercase tracking-wide text-gray-200">
+              LLM Explanation
+            </span>
+          </div>
+          {provider && (
+            <span className="text-[11px] font-mono text-gray-400">
+              {provider}{model ? ` · ${model}` : ''}
+            </span>
+          )}
+        </div>
+
+        {parsed.headerLine && (
+          <p className={`text-xs font-semibold ${isFraud ? 'text-red-300' : 'text-emerald-300'}`}>
+            {parsed.headerLine}
+          </p>
+        )}
+
+        {parsed.isStructured ? (
+          <ul className="space-y-1.5 text-xs text-gray-300 leading-relaxed">
+            {parsed.bulletItems.map((item, idx) => {
+              const { lead, rest } = formatBulletText(item);
+              return (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="text-gray-500 mt-0.5">•</span>
+                  <span>
+                    {lead && <strong className="text-white">{lead}: </strong>}
+                    {rest}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="space-y-1.5 text-xs text-gray-300 leading-relaxed">
+            {parsed.normalParagraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
+          </div>
+        )}
+
+        {parsed.verdictLine && (
+          <p className="text-xs text-gray-200 pt-2 border-t border-gray-800">
+            <strong className="text-white">Verdict: </strong>
+            {parsed.verdictLine}
+          </p>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap pt-2.5 border-t border-gray-800">
+          <button
+            type="button"
+            onClick={() =>
+              onOpenWatermark
+                ? onOpenWatermark()
+                : window.dispatchEvent(new CustomEvent('open-watermark-inspector', { detail: { text: explanation } }))
+            }
+            className="text-[11px] font-semibold text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/70 px-2.5 py-1 rounded-lg border border-cyan-500/30 flex items-center gap-1.5 transition-colors"
+            title="Open Canary Watermark Forensics"
+          >
+            <Fingerprint className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Canary</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onOpenZk
+                ? onOpenZk()
+                : window.dispatchEvent(new CustomEvent('open-zk-inspector', { detail: { proof: zkProof, explanation } }))
+            }
+            className="text-[11px] font-semibold text-indigo-300 bg-indigo-950/60 hover:bg-indigo-900/70 px-2.5 py-1 rounded-lg border border-indigo-500/30 flex items-center gap-1.5 transition-colors"
+            title="Open Zero-Knowledge Verifier"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Zero</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onOpenMovingTarget
+                ? onOpenMovingTarget()
+                : window.dispatchEvent(new CustomEvent('open-moving-target-modal'))
+            }
+            className="text-[11px] font-semibold text-amber-300 bg-amber-950/60 hover:bg-amber-900/70 px-2.5 py-1 rounded-lg border border-amber-500/30 flex items-center gap-1.5 transition-colors"
+            title="Open Moving Target Defense"
+          >
+            <Crosshair className="w-3.5 h-3.5 text-amber-400" />
+            <span>
+              Moving Target
+              {movingTarget?.effective_threshold !== undefined
+                ? ` (${(movingTarget.effective_threshold * 100).toFixed(1)}%)`
+                : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent('open-counterfactual-modal', { detail: { tx, tab: 'whatif' } }))
+            }
+            className="text-[11px] font-semibold text-teal-300 bg-teal-950/60 hover:bg-teal-900/70 px-2.5 py-1 rounded-lg border border-teal-500/30 flex items-center gap-1.5 transition-colors"
+            title="Open What-If Recourse & Fairness Audit"
+          >
+            <Scale className="w-3.5 h-3.5 text-teal-400" />
+            <span>What-If Fix</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const normalizedShap = normalizeShap(shapValues);
   const normalizedLime = normalizeLime(limeValues);
 
@@ -283,6 +404,16 @@ export default function AiExplanationCard({
               <span>τ={(movingTarget.effective_threshold * 100).toFixed(1)}%</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-counterfactual-modal', { detail: { tx, tab: 'whatif' } }))}
+            className="text-xs font-semibold text-teal-300 bg-teal-950/70 hover:bg-teal-900/80 px-2.5 py-1 rounded-lg border border-teal-500/40 flex items-center gap-1.5 transition-all shadow-sm"
+            title="Open What-If & Fairness"
+          >
+            <Scale className="w-3.5 h-3.5 text-teal-400" />
+            <span>What-If Fix</span>
+          </button>
 
           <span className="text-xs font-mono text-gray-300 bg-gray-900 px-2.5 py-1 rounded-lg border border-gray-700/80">
             {provider ? `${provider.toUpperCase()} · ${model || 'v2'}` : 'FraudLens AI'}

@@ -24,7 +24,9 @@ import {
   X,
   Fingerprint,
   KeyRound,
-  Crosshair
+  Crosshair,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react'
 import CategoryIcon from '../components/CategoryIcon.jsx'
 import ShapChart from '../components/ShapChart.jsx'
@@ -72,18 +74,30 @@ function extractResult(item) {
     return {
       is_fraud: Boolean(item.result.is_fraud),
       fraud_probability: typeof item.result.fraud_probability === 'number' ? item.result.fraud_probability : 0.0,
+      effective_threshold: item.result.effective_threshold ?? item.result.moving_target?.effective_threshold,
       shap_values: item.result.shap_values || item.result.shap_json || {},
       lime_values: item.result.lime_values || item.result.lime_json || {},
       llm_explanation: item.result.llm_explanation || '',
+      llm_provider: item.result.llm_provider || '',
+      llm_model: item.result.llm_model || '',
+      watermark_id: item.result.watermark_id,
+      zk_proof: item.result.zk_proof,
+      moving_target: item.result.moving_target,
     }
   }
   if (item.is_fraud !== null && item.is_fraud !== undefined) {
     return {
       is_fraud: Boolean(item.is_fraud),
       fraud_probability: typeof item.fraud_probability === 'number' ? item.fraud_probability : 0.0,
+      effective_threshold: item.effective_threshold ?? item.moving_target?.effective_threshold,
       shap_values: item.shap_json || item.shap_values || {},
       lime_values: item.lime_json || item.lime_values || {},
       llm_explanation: item.llm_explanation || '',
+      llm_provider: item.llm_provider || '',
+      llm_model: item.llm_model || '',
+      watermark_id: item.watermark_id,
+      zk_proof: item.zk_proof,
+      moving_target: item.moving_target,
     }
   }
   return null
@@ -182,8 +196,9 @@ function NotifyModal({ tx, result, onClose, onAlertDispatched }) {
   )
 }
 
-function DetailPanel({ txState, dispatchedAlert, onNotify }) {
+function DetailPanel({ txState, dispatchedAlert, onNotify, onSubmitFeedback }) {
   const [activeExplainTab, setActiveExplainTab] = useState('shap') // 'shap' | 'lime'
+  const [savingFeedback, setSavingFeedback] = useState(false)
 
   if (!txState) {
     return (
@@ -284,7 +299,7 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
               </h1>
               <p className="text-xs text-gray-300 max-w-xl mt-0.5 leading-relaxed">
                 {isFraud
-                  ? 'Multi-model ensemble (RandomForest + SHAP + LIME) identified severe anomaly signatures.'
+                  ? 'Multi-model ensemble (XGBoost + SHAP + LIME) identified severe anomaly signatures.'
                   : 'Transaction metrics align seamlessly with baseline consumer spending habits.'}
               </p>
             </div>
@@ -370,26 +385,25 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
       {isDone && result?.llm_explanation && (
         <AiExplanationCard
           explanation={result.llm_explanation}
-          shapValues={shapList}
-          limeValues={limeList}
           provider={result.llm_provider}
           model={result.llm_model}
           watermarkId={result.watermark_id}
           zkProof={result.zk_proof}
           movingTarget={result.moving_target}
+          tx={tx}
+          simple
         />
       )}
 
-      {/* 4. Dual Explainability Engine: SHAP & LIME */}
+      {/* 4. SHAP & LIME */}
       {isDone && result && (
         <div className="bg-gray-800/90 rounded-2xl p-5 border border-gray-700/80 shadow-lg space-y-4">
           <div className="flex items-center justify-between border-b border-gray-700/80 pb-3 flex-wrap gap-2">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-blue-400" />
-                <span>Model Explainability Hub</span>
+                <span>SHAP & LIME</span>
               </h2>
-              <p className="text-[11px] text-gray-400">Compare global feature attribution (SHAP) against local surrogate decision boundaries (LIME)</p>
             </div>
 
             {/* Switcher Tabs */}
@@ -459,7 +473,77 @@ function DetailPanel({ txState, dispatchedAlert, onNotify }) {
         </div>
       )}
 
-      {/* 6. One-Click Customer Notification Action */}
+      {/* 6. Analyst Feedback (Objective 5) */}
+      {isDone && result && (
+        <div className="bg-gray-800/80 rounded-2xl p-5 border border-gray-700/80 flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <div className="text-xs font-bold text-white flex items-center gap-2">
+              <span>Analyst Review</span>
+              {tx.analyst_feedback && (
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    tx.analyst_feedback.feedback_label === 'false_positive' ||
+                    tx.analyst_feedback.feedback_label === 'missed_fraud'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                  }`}
+                >
+                  {tx.analyst_feedback.feedback_label === 'confirmed_fraud'
+                    ? 'Confirmed Fraud'
+                    : tx.analyst_feedback.feedback_label === 'false_positive'
+                    ? 'False Alarm (Safe)'
+                    : tx.analyst_feedback.feedback_label === 'missed_fraud'
+                    ? 'Missed Fraud'
+                    : 'Confirmed Safe'}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Mark whether the AI decision was right or wrong to track accuracy and retrain the model.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              disabled={savingFeedback}
+              onClick={async () => {
+                setSavingFeedback(true)
+                await onSubmitFeedback(tx.id, true)
+                setSavingFeedback(false)
+              }}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors ${
+                tx.analyst_feedback?.actual_fraud === true
+                  ? 'bg-red-600 text-white border-red-400'
+                  : 'bg-red-950/50 hover:bg-red-900/60 text-red-300 border-red-500/40'
+              }`}
+            >
+              <ThumbsDown className="w-3.5 h-3.5" />
+              <span>{isFraud ? 'Confirm Fraud' : 'Missed Fraud'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={savingFeedback}
+              onClick={async () => {
+                setSavingFeedback(true)
+                await onSubmitFeedback(tx.id, false)
+                setSavingFeedback(false)
+              }}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors ${
+                tx.analyst_feedback?.actual_fraud === false
+                  ? 'bg-emerald-600 text-white border-emerald-400'
+                  : 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-500/40'
+              }`}
+            >
+              <ThumbsUp className="w-3.5 h-3.5" />
+              <span>{isFraud ? 'False Alarm (Safe)' : 'Confirm Safe'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 7. One-Click Customer Notification Action */}
       {isDone && (
         <button
           onClick={onNotify}
@@ -528,6 +612,32 @@ export default function Banker() {
     setSentAlerts((prev) => [alertItem, ...prev.filter((a) => a.tx.id !== alertItem.tx.id)])
   }, [])
 
+  const handleSubmitFeedback = useCallback(async (txId, actualFraud) => {
+    try {
+      const res = await fetch(`/api/transaction/${txId}/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actual_fraud: actualFraud }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setTxMap((prev) => {
+          const next = new Map(prev)
+          const existing = next.get(txId)
+          if (existing) {
+            next.set(txId, {
+              ...existing,
+              tx: { ...existing.tx, analyst_feedback: data.feedback },
+            })
+          }
+          return next
+        })
+      }
+    } catch (err) {
+      console.error('Feedback submit failed:', err)
+    }
+  }, [])
+
   const updateTx = useCallback((txId, updater) => {
     setTxMap((prev) => {
       const next = new Map(prev)
@@ -545,7 +655,7 @@ export default function Banker() {
     })
   }, [])
 
-  useEffect(() => {
+  const loadTransactions = useCallback(() => {
     fetch('/api/transactions')
       .then((r) => r.json())
       .then((data) => {
@@ -575,10 +685,14 @@ export default function Banker() {
         }
         setTxMap(newMap)
         setTxOrder(order)
-        if (order.length > 0) setSelectedId(order[0])
+        if (order.length > 0) setSelectedId((prev) => prev || order[0])
       })
       .catch((err) => console.error('Failed to load transactions:', err))
   }, [])
+
+  useEffect(() => {
+    loadTransactions()
+  }, [loadTransactions])
 
   useEffect(() => {
     function connect() {
@@ -589,6 +703,16 @@ export default function Banker() {
         try {
           const msg = JSON.parse(e.data)
           const { event, tx_id, data } = msg
+          if (event === 'transactions_cleared') {
+            setTxMap(new Map())
+            setTxOrder([])
+            setSelectedId(null)
+            return
+          }
+          if (event === 'batch_completed') {
+            loadTransactions()
+            return
+          }
           if (!tx_id) return
 
           if (event === 'tx_submitted') {
@@ -620,6 +744,11 @@ export default function Banker() {
             }))
           } else if (event === 'customer_alert_sent' && data) {
             handleAlertDispatched(data)
+          } else if (event === 'feedback_updated' && data?.feedback) {
+            updateTx(tx_id, (prev) => ({
+              ...prev,
+              tx: { ...prev.tx, analyst_feedback: data.feedback },
+            }))
           }
         } catch (err) {
           console.error('WebSocket parse error:', err)
@@ -637,7 +766,7 @@ export default function Banker() {
       clearTimeout(reconnectRef.current)
       wsRef.current?.close()
     }
-  }, [updateTx, prependOrder])
+  }, [updateTx, prependOrder, loadTransactions])
 
   // Counts for top bar
   const counts = useMemo(() => {
@@ -974,6 +1103,7 @@ export default function Banker() {
           txState={selectedState}
           dispatchedAlert={currentDispatchedAlert}
           onNotify={() => setShowNotify(true)}
+          onSubmitFeedback={handleSubmitFeedback}
         />
       </div>
 
