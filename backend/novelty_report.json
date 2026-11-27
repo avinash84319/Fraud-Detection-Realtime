@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-11-27T16:25:05Z",
+  "duration_sec": 5.8,
+  "baseline_model": {
+    "test_samples": 1000,
+    "accuracy_pct": 100.0,
+    "precision_pct": 100.0,
+    "recall_pct": 100.0,
+    "f1_pct": 100.0,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "confusion_matrix": {
+      "tp": 200,
+      "fp": 0,
+      "tn": 800,
+      "fn": 0
+    }
+  },
+  "objective_1_watermark": {
+    "samples": 10,
+    "exact_recovery_pct": 100.0,
+    "paraphrase_survival_pct": 100.0,
+    "avg_paraphrase_confidence_pct": 92.0
+  },
+  "objective_2_zk_proof": {
+    "samples": 10,
+    "valid_proof_pass_pct": 100.0,
+    "tamper_detection_pct": 100.0,
+    "avg_generate_ms": 140.42,
+    "avg_verify_ms": 107.0
+  },
+  "objective_3_moving_target": {
+    "probe_sequences": 6,
+    "total_probes": 30,
+    "static_threshold_evasion_pct": 100.0,
+    "mt_post_trigger_evasion_pct": 0.0,
+    "probing_detection_pct": 100.0,
+    "avg_abs_jitter": 0.014
+  },
+  "objective_4_counterfactual_fairness": {
+    "fraud_cases_tested": 7,
+    "recourse_flip_success_pct": 85.7,
+    "avg_minimal_edits": 1.0,
+    "fairness_stability_score": 100,
+    "location_solo_flip_pct": 0.0,
+    "time_solo_flip_pct": 0.0
+  },
+  "objective_5_hitl_retraining": {
+    "edge_cases_tested": 6,
+    "false_positive_before_pct": 100.0,
+    "false_positive_after_pct": 0.0,
+    "roc_auc_before": 1.0,
+    "roc_auc_after": 1.0
+  }
+}
